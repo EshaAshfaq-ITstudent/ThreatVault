@@ -8,7 +8,7 @@ Database Administration and Management Lab (ITL 327), BS IT 7th Semester, Fall 2
 | --- |
 | Esha Ashfaq |
 | Maham Imran | 
-| Mujtaba | 
+| Muhammad Mujtaba Motiwala | 
 
 ---
 
