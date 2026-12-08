@@ -1,6 +1,6 @@
 -- ============================================================
 -- 08 Reports for the demo (run as tv_central)
---   sqlplus tv_central/tvpass123@localhost:1521/XEPDB1 @08_reports.sql
+--   sqlplus tv_central@localhost:1521/FREEPDB1 @08_reports.sql
 -- The same queries run on the Reports page of the web app.
 -- ============================================================
 SET LINESIZE 200

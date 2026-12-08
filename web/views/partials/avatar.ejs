@@ -1,0 +1,4 @@
+<% const words = name ? name.trim().split(/\s+/) : []; 
+   const initials = words.length > 1 ? words[0][0] + words.at(-1)[0] : (words[0] || '').slice(0, 2);
+   const tone = [...(name || '')].reduce((total, char) => total + char.codePointAt(0), 0) % 4; %>
+<% if (initials) { %><span class="avatar avatar-<%= tone %>" aria-hidden="true"><%= initials.toUpperCase() %></span><% } else { %><span class="avatar avatar-empty" aria-hidden="true"><img src="/assets/icons/user-round.svg" width="15" height="15" alt=""></span><% } %>

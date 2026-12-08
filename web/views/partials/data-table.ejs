@@ -1,0 +1,12 @@
+﻿<% if (rows.length) { const columns = Object.keys(rows[0]); %>
+<div class="data-table" role="region" aria-label="<%= tableLabel %>" tabindex="0"><table>
+<thead><tr><% columns.forEach(key => { %><th scope="col"><%= typeof technical !== 'undefined' && technical ? key.toUpperCase() : human(key) %></th><% }); %></tr></thead>
+<tbody><% rows.forEach(row => { %><tr><% columns.forEach(key => { const value = row[key]; %>
+<td><% if (value instanceof Date) { %><time><%= displayTime(value) %></time>
+<% } else if (['src_country', 'country'].includes(key) && value !== 'ALL') { %><%- include('country', { value }) %>
+<% } else if (['event_type', 'incident_type', 'type'].includes(key) && value) { %><%- include('threat', { value }) %>
+<% } else if (['site', 'site_code', 'status', 'action', 'role'].includes(key) && value !== 'ALL') { %><%= human(value) %>
+<% } else { %><%= value ?? '—' %><% } %></td>
+<% }); %></tr><% }); %></tbody>
+</table></div>
+<% } else { %><p class="empty">No matching records.</p><% } %>

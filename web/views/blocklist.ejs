@@ -1,54 +1,20 @@
-<%- include('partials/header') %>
-<header class="page-head">
-  <div>
-    <h1><%- icon('ban', 'head-ico') %>Blocklist</h1>
-    <p class="muted">Central table <code>BLOCKLIST</code> is replicated to <code>BLOCKLIST_COPY</code> at every site inside one distributed transaction.</p>
-  </div>
-</header>
-
-<section class="grid two">
-  <div class="panel">
-    <h3><%- icon('share-2') %> Replication status</h3>
-    <div class="rep">
-      <div><span>Central</span><strong><%= rep.central %></strong></div>
-      <div class="<%= rep.khi === rep.central ? 'ok' : 'bad' %>"><span>Karachi copy</span><strong><%= rep.khi %></strong></div>
-      <div class="<%= rep.lhr === rep.central ? 'ok' : 'bad' %>"><span>Lahore copy</span><strong><%= rep.lhr %></strong></div>
-      <div class="<%= rep.isb === rep.central ? 'ok' : 'bad' %>"><span>Islamabad copy</span><strong><%= rep.isb %></strong></div>
-    </div>
-    <p class="muted small">Green means the site copy has the same number of rows as central.</p>
-  </div>
-  <form class="panel" method="post" action="/blocklist">
-    <h3><%- icon('ban') %> Block an IP</h3>
-    <p class="muted small">Calls <code>pkg_soc.block_ip</code></p>
-    <div class="row">
-      <input name="ip" placeholder="IP address" value="<%= ipPrefill %>" required>
-      <input name="reason" placeholder="Reason" value="Blocked manually by analyst">
-      <button class="btn danger">Block IP</button>
-    </div>
-  </form>
-</section>
-
-<section class="panel flush">
-  <% if (!rows.length) { %>
-    <p class="empty">No blocked IPs yet.</p>
-  <% } else { %>
-  <table>
-    <thead><tr><th>IP</th><th>Reason</th><th>Incidents</th><th>Added by</th><th>Added on</th><% if (user.role === 'ADMIN') { %><th></th><% } %></tr></thead>
-    <tbody>
-    <% rows.forEach(function (r) { %>
-      <tr>
-        <td class="mono"><a href="/incidents?status=ALL&q=<%= r.ip %>"><%= r.ip %></a></td>
-        <td><%= r.reason %></td>
-        <td><%= r.incidents %></td>
-        <td><%= r.added_by || '' %></td>
-        <td><%= fmt(r.added_on) %></td>
-        <% if (user.role === 'ADMIN') { %>
-        <td><form method="post" action="/blocklist/remove"><input type="hidden" name="ip" value="<%= r.ip %>"><button class="btn tiny ghost">Unblock</button></form></td>
-        <% } %>
-      </tr>
-    <% }) %>
-    </tbody>
-  </table>
-  <% } %>
-</section>
+﻿<%- include('partials/header') %>
+<header class="page-head"><div><h1>Blocklist</h1><p class="subtle">Database blocklist records and verified regional copies.</p></div></header>
+<div class="section-heading">
+  <form class="operation-form" action="/blocklist"><label>Search IP<input name="q" value="<%= q %>" maxlength="40"></label><button class="btn">Search</button></form>
+  <details <%= ipPrefill ? 'open' : '' %>><summary>Add IP address</summary>
+    <form class="operation-form" method="post" action="/blocklist"><label>IPv4 address<input name="ip" value="<%= ipPrefill %>" required></label><label>Reason<input name="reason" maxlength="200" required></label><button class="btn primary">Add to blocklist</button></form>
+  </details>
+</div>
+<div class="data-table" role="region" aria-label="Replicated blocklist" tabindex="0"><table>
+<thead><tr><th>IP address</th><th>Related incident</th><th>Reason</th><th>Added</th><% regional.forEach(([site]) => { %><th><%= human(site) %></th><% }); %><% if (user.role === 'ADMIN') { %><th>Action</th><% } %></tr></thead>
+<tbody><% rows.forEach(row => { %><tr>
+  <td class="mono"><%= row.ip %></td><td><% if (row.incident_id) { %><a href="/incidents/<%= row.incident_id %>"><%= row.ticket_no %></a><% } else { %>—<% } %></td>
+  <td><%= row.reason %></td><td><time><%= displayTime(row.added_on) %></time></td>
+  <% regional.forEach(([, found]) => { %><td><%= found ? found.has(row.ip) ? 'Verified' : 'Missing or differs' : 'Unavailable' %></td><% }); %>
+  <% if (user.role === 'ADMIN') { %><td><form method="post" action="/blocklist/remove"><input type="hidden" name="ip" value="<%= row.ip %>"><button class="btn tiny">Remove</button></form></td><% } %>
+</tr><% }); %></tbody>
+</table></div>
+<% if (!rows.length) { %><p class="empty">No matching blocklist records.</p><% } %>
+<%- include('partials/pager', { pager, base: '/blocklist', filters: { q } }) %>
 <%- include('partials/footer') %>

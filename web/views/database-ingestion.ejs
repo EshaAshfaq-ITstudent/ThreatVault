@@ -1,0 +1,60 @@
+﻿<%- include('partials/header') %>
+<header class="page-head"><div><h1>Data Ingestion</h1><p class="subtle">Prepare, validate and load regional Security Events.</p></div></header>
+<%- include('partials/tabs', { base, tabs, selected: tab, tabLabel: 'Ingestion workflows', tabContext: {} }) %>
+<% if (['generate', 'validate', 'load', 'history'].includes(tab) && !admin) { %><p class="empty">An administrator account is required for this workflow.</p>
+<% } else if (tab === 'generate') { %>
+  <h2>Generate synthetic events</h2>
+  <p>Generate a demonstration CSV for one region. The file is validated and staged for review.</p>
+  <form class="operation-form" method="post" action="<%= base %>/generate"><label>Site<select name="site"><% regions.forEach(code => { %><option value="<%= code %>"><%= human(code) %></option><% }); %></select></label><button class="btn primary">Generate CSV</button></form>
+<% } else if (tab === 'validate') { %>
+  <h2>Validate Security Events CSV</h2>
+  <form class="operation-form" data-csv-upload action="<%= base %>/validate">
+    <label>Site<select name="site"><% regions.forEach(code => { %><option value="<%= code %>"><%= human(code) %></option><% }); %></select></label>
+    <label>CSV file<input type="file" name="csv" accept=".csv,text/csv" required></label>
+    <button class="btn primary">Upload and validate</button><span role="status"></span>
+  </form>
+  <% if (selected) { %>
+    <div class="section-heading"><h2><%= human(selected.site) %> validation preview</h2><a class="btn small" href="<%= base %>/file/<%= selected.id %>">Download CSV</a></div>
+    <p><%= num(selected.count) %> validated records. <%= selected.demo ? 'Synthetic demonstration data.' : '' %></p>
+    <%- include('partials/data-table', { rows: preview, tableLabel: 'CSV preview' }) %>
+    <p><a class="btn" href="<%= base %>?tab=load">Open SQL*Loader</a></p>
+  <% } %>
+<% } else if (tab === 'external') { %>
+  <form class="operation-form" action="<%= base %>"><input type="hidden" name="tab" value="external"><label>Site<select name="site"><% regions.forEach(code => { %><option value="<%= code %>" <%= code === site ? 'selected' : '' %>><%= human(code) %></option><% }); %></select></label><button class="btn">Preview</button></form>
+  <% if (externalError) { %><p class="empty"><%= externalError %></p><% } else { %>
+    <%- include('partials/data-table', { rows: preview, tableLabel: 'External Security Events' }) %>
+    <%- include('partials/pager', { pager, base, filters: { tab, site } }) %>
+  <% } %>
+<% } else if (tab === 'detection') { %>
+  <div class="section-heading"><h2>Detection rules</h2></div>
+  <% if (admin) { %>
+    <form class="operation-form" method="post" action="/admin/detect">
+      <label>Look back<select name="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
+      <button class="btn primary">Run Threat Detection</button>
+    </form>
+  <% } %>
+  <div class="data-table"><table><thead><tr><th>Rule</th><th>Event</th><th>Incident type</th><th>Threshold</th><th>Active</th><% if (admin) { %><th>Action</th><% } %></tr></thead><tbody>
+  <% rules.forEach(rule => { const id = 'rule-' + rule.rule_id; %><tr>
+    <td><%= rule.rule_name %></td><td><%- include('partials/threat', { value: rule.event_type }) %></td><td><%= human(rule.incident_type) %></td>
+    <% if (admin) { %>
+      <td><input class="tiny-input" type="number" min="1" max="100000" aria-label="Rule threshold" name="threshold" form="<%= id %>" value="<%= rule.threshold %>" required></td>
+      <td><select aria-label="Rule active" name="active" form="<%= id %>"><option value="Y" <%= rule.active === 'Y' ? 'selected' : '' %>>Yes</option><option value="N" <%= rule.active === 'N' ? 'selected' : '' %>>No</option></select></td>
+      <td><form id="<%= id %>" method="post" action="/admin/rules/<%= rule.rule_id %>"><button class="btn tiny">Save</button></form></td>
+    <% } else { %><td><%= rule.threshold %></td><td><%= rule.active === 'Y' ? 'Yes' : 'No' %></td><% } %>
+  </tr><% }); %></tbody></table></div>
+<% } else { %>
+  <div class="section-heading"><h2><%= tab === 'load' ? 'Validated files' : 'Ingestion history' %></h2>
+    <% if (tab === 'history') { %><a class="text-action" href="/database/performance?tab=views">Daily Threat Summary</a><% } %></div>
+  <% if (!jobs.length) { %><p class="empty"><%= tab === 'load' ? 'Upload a file to start validation.' : 'No ingestion operations have been recorded in this workspace.' %></p><% } else { %>
+  <div class="data-table"><table><thead><tr><th>Site</th><th>Created</th><th>Records</th><th>Status</th><th>Operation</th></tr></thead>
+    <tbody><% jobs.forEach(job => { %><tr><td><%= human(job.site) %></td><td><time><%= displayTime(new Date(job.created)) %></time></td>
+      <td><%= num(job.count) %><%= job.demo ? ' synthetic' : '' %></td><td><%= job.status %></td>
+      <td><% if (tab === 'load') { %><form method="post" action="<%= base %>/load" data-operation-form><input type="hidden" name="id" value="<%= job.id %>"><button class="btn tiny">Load validated file</button></form>
+      <% } else { %><%- include('partials/record-drawer', { drawerId: 'job-' + job.id, drawerTitle: human(job.site) + ' ingestion', buttonLabel: 'View result', facts: {
+        Status: job.status, Actor: job.actor, Before: job.before, After: job.after, Loaded: job.loaded, Rejected: job.rejected, 'Exit code': job.exitCode, Log: job.log } }) %><% } %></td>
+    </tr><% }); %></tbody></table></div>
+  <%- include('partials/pager', { pager, base, filters: { tab } }) %>
+  <% } %>
+  <% if (selected?.log) { %><details><summary>Latest requested operation log</summary><pre class="sql"><%= selected.log %></pre></details><% } %>
+<% } %>
+<%- include('partials/footer') %>

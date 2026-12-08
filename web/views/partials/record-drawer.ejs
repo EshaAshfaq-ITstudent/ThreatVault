@@ -1,0 +1,6 @@
+﻿<button class="btn tiny" type="button" data-dialog-open="<%= drawerId %>"><%= buttonLabel %></button>
+<dialog class="tech-drawer" id="<%= drawerId %>" aria-labelledby="<%= drawerId %>-title">
+  <div class="section-heading"><h2 id="<%= drawerId %>-title"><%= drawerTitle %></h2><form method="dialog"><button class="btn small" autofocus>Close</button></form></div>
+  <dl class="facts inspection-facts"><% Object.entries(facts).forEach(([label,value]) => { %><dt><%= label %></dt><dd><%= value ?? '—' %></dd><% }); %></dl>
+  <% if (typeof detailLink !== 'undefined' && detailLink) { %><p><a class="btn primary" href="<%= detailLink %>">Open investigation</a></p><% } %>
+</dialog>

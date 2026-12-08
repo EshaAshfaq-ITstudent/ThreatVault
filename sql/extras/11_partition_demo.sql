@@ -1,6 +1,6 @@
 -- ============================================================
 -- 11 Partition demo (Lab 7), run as a site user, for example:
---   sqlplus tv_khi/tvpass123@localhost:1521/XEPDB1 @extras/11_partition_demo.sql
+--   sqlplus tv_khi@localhost:1521/FREEPDB1 @extras/11_partition_demo.sql
 -- ============================================================
 SET LINESIZE 200
 SET PAGESIZE 100

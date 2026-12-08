@@ -1,32 +1,55 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><%= title %> | ThreatVault</title>
-  <link rel="preload" href="/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css">
-</head>
+<head><%- include('head') %></head>
 <body>
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="/"><%- include('brand') %>ThreatVault</a>
-    <nav class="mainnav" aria-label="Main">
-      <% const links = [['/', 'Overview', 'radar'], ['/incidents', 'Incidents', 'shield-alert'], ['/logs', 'Logs', 'scroll-text'], ['/blocklist', 'Blocklist', 'ban'], ['/reports', 'Reports', 'chart-column'], ['/audit', 'Audit', 'file-search'], ['/concepts', 'Course map', 'graduation-cap']];
-         if (user && user.role === 'ADMIN') links.push(['/admin', 'Admin', 'settings']);
-         links.forEach(function (l) {
-           const active = l[0] === '/' ? path === '/' : path.indexOf(l[0]) === 0; %>
-        <a href="<%= l[0] %>" class="<%= active ? 'active' : '' %>"<%- active ? ' aria-current="page"' : '' %>><%- icon(l[2]) %><%= l[1] %></a>
-      <% }) %>
+<%
+  const navigation = [
+    { label: 'Overview', icon: 'layout-dashboard', url: '/' },
+    { label: 'Security Operations', icon: 'radar', url: '/incidents', links: [['/incidents', 'Incidents'], ['/logs', 'Event Logs'], ['/intelligence', 'Threat Intelligence'], ['/blocklist', 'Blocklist']] },
+    { label: 'Database Operations', icon: 'database', url: '/infrastructure', links: [['/infrastructure', 'Infrastructure'], ['/database/explorer', 'Database Explorer'], ['/database/ingestion', 'Data Ingestion'], ['/database/performance', 'Performance'], ...(user.role === 'ADMIN' ? [['/database/backups', 'Backup & Recovery']] : [])] },
+    { label: 'Reports', icon: 'chart-no-axes-combined', url: '/reports' },
+    { label: 'Audit & Access', icon: 'fingerprint', url: '/audit' },
+    { label: 'Settings', icon: 'settings', url: '/settings' },
+  ];
+  const matches = (url) => url === '/' ? path === '/' : path === url || path.startsWith(url + '/');
+  const workspace = navigation.find((item) => matches(item.url) || item.links?.some(([url]) => matches(url)));
+%>
+<a class="skip-link" href="#workspace">Skip to content</a>
+<div class="tv-shell">
+  <aside class="tv-rail">
+    <a class="rail-mark" href="/" aria-label="ThreatVault overview" title="ThreatVault overview"><img src="/img/threatvault.svg" width="40" height="40" alt=""></a>
+    <nav aria-label="Workspaces" id="workspaces">
+      <% navigation.forEach((item) => { %>
+        <a href="<%= item.url %>" title="<%= item.label %>" aria-label="<%= item.label %>"
+           class="rail-link <%= workspace === item ? 'current' : '' %>" <%= workspace === item ? 'aria-current="location"' : '' %>>
+          <img src="/assets/icons/<%= item.icon %>.svg" alt="" width="21" height="21">
+          <span><%= item.label %></span>
+        </a>
+      <% }); %>
     </nav>
-    <div class="me">
-      <span class="avatar"><%= user.name.charAt(0) %></span>
-      <span class="who"><strong><%= user.name %></strong><%= user.role === 'ADMIN' ? 'Admin' : 'Analyst' %></span>
-      <a href="/logout" class="icon-btn" title="Log out" aria-label="Log out"><%- icon('log-out') %></a>
-    </div>
-  </div>
-</header>
-<main<%- (typeof full !== 'undefined' && full) ? '' : ' class="page"' %>>
-<% if (flash && !(typeof full !== 'undefined' && full)) { %>
-  <div class="flash <%= flash.type %>"><%- icon(flash.type === 'ok' ? 'circle-check' : 'triangle-alert') %><span><%= flash.text %></span></div>
-<% } %>
+    <button type="button" class="rail-toggle" data-rail-toggle aria-expanded="false" aria-controls="workspaces" aria-label="Expand navigation labels" hidden><img src="/assets/icons/panel-left.svg" width="20" height="20" alt=""></button>
+  </aside>
+  <div class="tv-workspace">
+    <header class="tv-topbar">
+      <div class="workspace-crumb"><%= workspace?.label || title %><% if (workspace && workspace.label !== title) { %><span aria-hidden="true">/</span><span><%= title %></span><% } %></div>
+      <div class="toolbar-right">
+
+        <details class="profile">
+          <summary>
+            <%- include('avatar', { name: user.name }) %>
+            <span class="profile-text"><strong><%= user.name %></strong><small><%= human(user.role) %></small></span>
+            <img class="chevron" src="/assets/icons/chevron-down.svg" alt="" width="14" height="14">
+          </summary>
+          <div class="profile-menu"><a href="/settings">Account</a><a href="/logout">Sign out</a></div>
+        </details>
+      </div>
+    </header>
+    <% if (workspace?.links) { %>
+      <nav class="workspace-tabs" aria-label="<%= workspace.label %> navigation">
+        <% workspace.links.forEach(([url, label]) => { %>
+          <a href="<%= url %>" <%= matches(url) ? 'aria-current="page"' : '' %>><%= label %></a>
+        <% }); %>
+      </nav>
+    <% } %>
+    <main class="content" id="workspace" tabindex="-1">
+      <% if (flash) { %><div class="flash <%= flash.type %>" role="status"><%= flash.text %></div><% } %>

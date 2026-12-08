@@ -1,0 +1,22 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 450" fill="none">
+  <defs>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" stroke="#73716B" stroke-opacity=".29"/></pattern>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v6" stroke="#C6382D" stroke-width="2"/></pattern>
+  </defs>
+  <path fill="url(#grid)" d="M28 20h584v400H28z"/>
+  <g stroke="#777B7E" stroke-width="1">
+    <path d="M28 51V20h31m522 0h31v31m0 339v30h-31m-522 0H28v-30M320 52v330M79 223h482" stroke-dasharray="3 7"/>
+    <path d="M320 77 533 188 320 299 107 188zM320 139l213 111-213 111L107 250zM107 188v62m213 49v62m213-173v62m-213-173v62"/>
+    <path d="M320 103l160 85-160 85-160-85zM320 129l107 59-107 59-107-59z"/>
+    <path d="M320 299v85m-213-196H51v-57m482 57h56v-57"/>
+  </g>
+  <path d="M320 77l213 111-213 111-213-111z" fill="#F6F5F0" fill-opacity=".035"/>
+  <path d="M320 144l83 44-83 44-83-44z" fill="url(#hatch)" stroke="#DF5C4E"/>
+  <path d="M320 144v-30m83 74h78m-161 44v41m-83-85h-77" stroke="#DF5C4E" stroke-width="1.5"/>
+  <path d="M320 159l55 29-55 29-55-29z" fill="#C6382D" stroke="#EF8072"/>
+  <g fill="#E15A4D"><circle cx="107" cy="188" r="5"/><circle cx="533" cy="188" r="5"/><circle cx="320" cy="299" r="5"/><circle cx="320" cy="77" r="5"/></g>
+  <g font-family="monospace" font-size="12" fill="#D9D8D2">
+    <text x="45" y="113">KHI</text><text x="567" y="113">LHR</text><text x="333" y="389">ISB</text>
+    <text x="334" y="66">TV_CENTRAL</text>
+  </g>
+</svg>

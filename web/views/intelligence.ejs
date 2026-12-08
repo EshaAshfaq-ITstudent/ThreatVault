@@ -1,0 +1,39 @@
+﻿<%- include('partials/header') %>
+<header class="page-head"><div><h1>Threat Intelligence</h1><p class="subtle">Recorded source countries. Includes synthetic demonstration events.</p></div></header>
+<form class="operation-form" action="/intelligence">
+  <label>Site<select name="site"><option value="">All sites</option><% sites.forEach(site => { %><option value="<%= site %>" <%= site === filters.site ? 'selected' : '' %>><%= human(site) %></option><% }); %></select></label>
+  <label>Event type<select name="type"><option value="">All events</option><% events.forEach(type => { %><option value="<%= type %>" <%= type === filters.type ? 'selected' : '' %>><%= human(type) %></option><% }); %></select></label>
+  <label>Event window<select name="days"><% [7,14,30,60].forEach(days => { %><option value="<%= days %>" <%= days === filters.days ? 'selected' : '' %>>Latest <%= days %> days</option><% }); %></select></label>
+  <button class="btn primary">Apply</button>
+</form>
+<% const max = ranked[0]?.total || 1; %>
+<div class="intelligence-grid">
+  <section>
+    <div class="section-heading"><h2>Source-country activity</h2><span class="subtle"><%= latest ? 'Window ends ' + latest : 'No recorded dates' %></span></div>
+    <svg class="world-map" viewBox="0 0 <%= width %> <%= height %>" aria-label="World map of recorded event countries">
+      <% world.forEach(item => {
+        const total = byCountry.get(item.code)?.total || 0;
+        const opacity = total ? Math.min(.95, .25 + Math.sqrt(total / max) * .7) : 1;
+        if (total) { %>
+          <a href="<%= routeUrl('/intelligence', { ...filters, country: item.code }) %>" aria-label="<%= item.name %>, <%= num(total) %> events">
+            <path d="<%= item.path %>" class="<%= item.code === filters.country ? 'selected-map' : '' %>" fill="#c6382d" fill-opacity="<%= opacity %>"><title><%= item.name %> · <%= num(total) %></title></path>
+          </a>
+        <% } else { %><path d="<%= item.path %>" fill="#dedbd2"><title><%= item.name %></title></path><% }
+      }); %>
+    </svg>
+    <section>
+      <div class="section-heading"><h2><%= selected ? (selected.type ? selected.name : 'Unknown country') : 'All countries' %> event categories</h2>
+        <% if (selected) { %><a href="<%= routeUrl('/intelligence', { ...filters, country: '' }) %>">Clear selection</a><% } %></div>
+      <% const catMax = categories[0]?.total || 1; %>
+      <ul class="rankings"><% categories.forEach(row => { %><li><%- include('partials/threat', { value: row.event_type }) %><meter min="0" max="<%= catMax %>" value="<%= row.total %>" aria-hidden="true"></meter><strong><%= num(row.total) %></strong></li><% }); %></ul>
+    </section>
+  </section>
+  <section><h2>Country rankings</h2>
+    <ul class="rankings"><% ranked.slice(0, 15).forEach(item => { %><li>
+      <a href="<%= routeUrl('/intelligence', { ...filters, country: item.code }) %>" <%= item.code === filters.country ? 'aria-current="true"' : '' %>><%- include('partials/country', { value: item.type }) %></a>
+      <meter min="0" max="<%= max %>" value="<%= item.total %>" aria-hidden="true"></meter><strong><%= num(item.total) %></strong>
+    </li><% }); %></ul>
+    <% if (!ranked.length) { %><p class="empty">No country results for these filters.</p><% } %>
+  </section>
+</div>
+<%- include('partials/footer') %>

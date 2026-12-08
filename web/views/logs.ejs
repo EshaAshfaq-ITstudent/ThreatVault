@@ -1,70 +1,23 @@
 <%- include('partials/header') %>
-<header class="page-head">
-  <div>
-    <h1><%- icon('scroll-text', 'head-ico') %>Security logs</h1>
-    <p class="muted">One day at a time. Because <code>LOG_EVENT</code> is partitioned by day, Oracle reads only that day's partition (partition pruning).</p>
-  </div>
-</header>
-
-<form class="filters" method="get" action="/logs">
-  <label>Site
-    <select name="site">
-      <option value="">All sites</option>
-      <% ['KHI', 'LHR', 'ISB'].forEach(function (s) { %><option <%= f.site === s ? 'selected' : '' %>><%= s %></option><% }) %>
-    </select>
-  </label>
-  <label>Day
-    <select name="day">
-      <% if (!dayList.includes(f.day)) { %><option selected><%= f.day %></option><% } %>
-      <% dayList.forEach(function (d) { %><option <%= f.day === d ? 'selected' : '' %>><%= d %></option><% }) %>
-    </select>
-  </label>
-  <label>Event type
-    <select name="type">
-      <option value="">Any</option>
-      <% eventTypes.forEach(function (t) { %><option <%= f.type === t ? 'selected' : '' %>><%= t %></option><% }) %>
-    </select>
-  </label>
-  <label>Source IP<input name="ip" value="<%= f.ip %>" placeholder="e.g. 45.12.8.9"></label>
-  <button class="btn primary"><%- icon('search') %>Show logs</button>
+<header class="page-head"><div><h1>Event Logs</h1><p class="subtle">Regional Security Events include synthetic demonstration records.</p></div></header>
+<form class="operation-form log-filters" action="/logs">
+  <label>Search IP or username<input name="q" value="<%= filters.q %>" maxlength="40"></label>
+  <label>Site<select name="site"><option value="">All sites</option><% sites.forEach(site => { %><option value="<%= site %>" <%= site === filters.site ? 'selected' : '' %>><%= human(site) %></option><% }); %></select></label>
+  <label>Event type<select name="type"><option value="">All events</option><% events.forEach(type => { %><option value="<%= type %>" <%= type === filters.type ? 'selected' : '' %>><%= human(type) %></option><% }); %></select></label>
+  <label>Day<input type="date" name="day" value="<%= filters.day %>" required></label>
+  <input type="hidden" name="size" value="<%= pager.size %>"><button class="btn primary">Apply</button>
 </form>
-
-<div class="source-note"><%- icon('database') %>Reading from: <code><%= source %></code>, <strong><%= num(total) %></strong> rows match</div>
-
-<section class="panel flush">
-  <% if (!rows.length) { %>
-    <p class="empty">No log rows for this filter. Did you load the CSV files? See README step 4.</p>
-  <% } else { %>
-  <table class="dense">
-    <thead><tr><th>Time</th><th>Site</th><th>Asset</th><th>Source IP</th><th>Country</th><th>Port</th><th>Event</th><th>Action</th><th>User</th><th>Detail</th></tr></thead>
-    <tbody>
-    <% rows.forEach(function (r) { %>
-      <tr>
-        <td class="mono"><%= fmt(r.event_time) %></td>
-        <td><%= r.site_code %></td>
-        <td><%= r.asset_id %></td>
-        <td class="mono"><a href="/logs?day=<%= f.day %>&ip=<%= r.src_ip %>"><%= r.src_ip %></a>
-          <% if (r.blocked === 'Y') { %><span class="badge sev-critical" title="In blocklist">Blocked</span><% } %></td>
-        <td><%= r.src_country %></td>
-        <td><%= r.dst_port %></td>
-        <td><span class="ev ev-<%= r.event_type.toLowerCase() %>"><%= r.event_type %></span></td>
-        <td><%= r.action %></td>
-        <td><%= r.username %></td>
-        <td class="trunc" title="<%= r.detail %>"><%= r.detail %></td>
-      </tr>
-    <% }) %>
-    </tbody>
-  </table>
-  <% } %>
-</section>
-
-<% const pages = Math.ceil(total / pageSize);
-   if (pages > 1) {
-     const q = 'site=' + f.site + '&day=' + f.day + '&type=' + f.type + '&ip=' + encodeURIComponent(f.ip); %>
-  <div class="pager">
-    <% if (f.page > 1) { %><a class="btn small ghost" href="/logs?<%= q %>&page=<%= f.page - 1 %>">Previous</a><% } %>
-    <span>Page <%= f.page %> of <%= pages %></span>
-    <% if (f.page < pages) { %><a class="btn small ghost" href="/logs?<%= q %>&page=<%= f.page + 1 %>">Next</a><% } %>
-  </div>
-<% } %>
+<div class="data-table log-table" role="region" aria-label="Event logs" tabindex="0"><table>
+  <thead><tr><th>Timestamp</th><th>Event</th><th>Source IP</th><th>Source country</th><th>Port</th><th>Site</th><th>Action</th><th>Username</th><th>Details</th></tr></thead>
+  <tbody><% rows.forEach(row => { %><tr>
+    <td><time><%= displayTime(row.event_time) %></time></td><td><%- include('partials/threat', { value: row.event_type }) %></td>
+    <td class="mono"><%= row.src_ip %><% if (row.blocked === 'Y') { %><br><span class="badge sev-critical">On blocklist</span><% } %></td><td><%- include('partials/country', { value: row.src_country }) %></td><td><%= row.dst_port ?? '—' %></td>
+    <td><%= human(row.site_code) %></td><td><%= human(row.action) %></td><td><%= row.username || '—' %></td>
+    <td><%- include('partials/record-drawer', { drawerId: 'event-' + row.site_code + '-' + row.event_id, drawerTitle: human(row.event_type), buttonLabel: 'Inspect', facts: {
+      Timestamp: displayTime(row.event_time), Site: human(row.site_code), 'Source IP': row.src_ip, 'Recorded country': country(row.src_country).name,
+      'Destination port': row.dst_port, Action: human(row.action), Username: row.username, Detail: row.detail, 'Event ID': row.event_id, 'Asset ID': row.asset_id } }) %></td>
+  </tr><% }); %></tbody>
+</table></div>
+<% if (!rows.length) { %><p class="empty">No events match these filters.</p><% } %>
+<%- include('partials/pager', { pager, base: '/logs', filters }) %>
 <%- include('partials/footer') %>

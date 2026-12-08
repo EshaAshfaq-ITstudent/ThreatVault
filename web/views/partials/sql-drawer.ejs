@@ -1,0 +1,13 @@
+<button class="btn small" type="button" data-drawer="sql-drawer" hidden>View SQL</button>
+<dialog class="tech-drawer" id="sql-drawer" aria-labelledby="sql-heading">
+  <div class="section-heading">
+    <h2 id="sql-heading">Technical SQL</h2>
+    <form method="dialog"><button class="btn small" autofocus>Close</button></form>
+  </div>
+  <p><%= purpose %></p>
+  <p><%= failed ? 'Execution failed' : typeof definitionOnly !== 'undefined' && definitionOnly ? 'Definition retrieved' : num(rowCount) + ' rows returned' %></p>
+  <button class="btn small" type="button" data-copy>Copy SQL</button>
+  <span role="status"></span>
+  <pre class="sql" data-sql><% const tokens = sql.split(/('(?:''|[^'])*'|--[^\n]*|\b(?:SELECT|FROM|WHERE|AND|OR|UNION|ALL|INTERSECT|MINUS|GROUP BY|ORDER BY|HAVING|FETCH FIRST|ROWS ONLY|CUBE|ROLLUP|GROUPING SETS|AS|JOIN|LEFT JOIN|ON|WITH)\b)/gi);
+    tokens.forEach((token, index) => { %><% if (index % 2 && !token.startsWith("'") && !token.startsWith('--')) { %><span class="sql-keyword"><%= token %></span><% } else { %><%= token %><% } %><% }); %></pre>
+</dialog>

@@ -1,7 +1,7 @@
 {
   "name": "threatvault",
   "version": "1.0.0",
-  "description": "ThreatVault: a security log and incident database (Oracle 21c XE) with a Node.js web dashboard",
+  "description": "ThreatVault: security operations and regional log management with Oracle AI Database 26ai Free",
   "main": "web/server.js",
   "scripts": {
     "start": "node web/server.js",
@@ -20,13 +20,20 @@
   ],
   "license": "MIT",
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
     "bcryptjs": "^2.4.3",
-    "chart.js": "^4.4.1",
+    "csv-parse": "^7.0.3",
+    "d3-geo": "^2.0.2",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
     "express": "^4.21.2",
     "express-session": "^1.18.1",
-    "lucide-static": "^1.70.0",
-    "oracledb": "^6.7.0"
+    "flag-icons": "^7.6.0",
+    "lucide-static": "^1.89.0",
+    "oracledb": "^6.7.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   }
 }

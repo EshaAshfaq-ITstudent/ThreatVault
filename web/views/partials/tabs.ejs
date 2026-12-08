@@ -1,0 +1,6 @@
+﻿<% const tabParam = typeof param === 'undefined' ? 'tab' : param; %>
+<nav class="workspace-tabs operation-tabs" aria-label="<%= tabLabel %>">
+  <% Object.entries(tabs).forEach(([key, label]) => { %>
+    <a href="<%= routeUrl(base, { ...tabContext, [tabParam]: key }) %>" <%= selected === key ? 'aria-current="page"' : '' %>><%= label %></a>
+  <% }); %>
+</nav>

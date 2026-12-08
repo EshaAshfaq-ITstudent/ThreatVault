@@ -1,113 +1,92 @@
-<%- include('partials/header', { full: true }) %>
-<section class="hero">
-  <div class="hero-inner">
-    <div>
-      <h1>Where attacks came from</h1>
-      <p>Suspicious events from the last <%= chart.trend.labels.length %> days across all three offices. Lines are drawn from each source country to Pakistan; thicker lines mean more events.</p>
-      <div class="hero-meta">Summary from <code>MV_DAILY_ATTACKS</code>, refreshed <%= mv ? fmt(mv.last_refresh_date) : 'never' %></div>
-      <% if (origins.length) { %>
-        <%- attackMap(origins) %>
-      <% } else { %>
-        <p class="hero-meta">No attack data yet. Load the logs, then refresh the summary on the Admin page.</p>
-      <% } %>
-    </div>
-    <aside class="sites">
-      <h3>Our three sites</h3>
-      <p class="hero-meta">Circle size shows suspicious events at each office.</p>
-      <%- siteMap(siteStats) %>
-      <ul class="site-rows">
-        <% [['KHI', 'Karachi'], ['LHR', 'Lahore'], ['ISB', 'Islamabad']].forEach(function (s) { const st = siteStats[s[0]]; %>
-          <li><span><strong><%= s[1] %></strong> <span class="muted"><%= s[0] %></span></span>
-              <span><span class="n"><%= num(st.events) %></span> events</span>
-              <span><a href="/incidents?site=<%= s[0] %>" style="color:#ffb19f"><%= st.open %> open</a></span></li>
-        <% }) %>
+<%- include('partials/header') %>
+<header class="overview-head">
+  <div>
+    <h1>Security Overview</h1>
+    <p class="subtle">Event monitoring, incident response and database availability.</p>
+  </div>
+  <form class="range-form" method="get" action="/">
+    <label for="days"><img src="/assets/icons/calendar-days.svg" alt="" width="17" height="17"> Event window</label>
+    <select name="days" id="days">
+      <% windows.forEach((days) => { %><option value="<%= days %>" <%= days === selected ? 'selected' : '' %>>Latest <%= days %> days</option><% }); %>
+    </select>
+    <button class="btn" type="submit">Apply</button>
+  </form>
+</header>
+<section class="metric-strip" aria-label="Key metrics">
+  <a href="/logs"><span>Monitored events</span><strong><%= num(monitored) %></strong><small><%= start ? start + ' to ' + snapshot.latest_day : 'No recorded dates' %></small></a>
+  <a href="/incidents"><span>Active incidents</span><strong><%= num(active) %></strong><small>Open or assigned · all dates</small></a>
+  <a href="/incidents?severity=CRITICAL"><span>Critical incidents</span><strong class="metric-critical"><%= num(severity[0].count) %></strong><small>Active · all dates</small></a>
+  <a href="/infrastructure"><span>Operational sites</span><strong><%= sites.filter((s) => s.reachable).length %><small> / <%= sites.length %></small></strong><small>Regional links reachable</small></a>
+</section>
+
+<div class="overview-visuals">
+  <section class="overview-trend" aria-labelledby="trend-heading">
+    <div class="section-heading"><h2 id="trend-heading">Threat activity</h2><span class="chart-key">Flagged event categories</span></div>
+    <p class="subtle">Includes synthetic demonstration records</p>
+    <% if (activity.length) {
+        const max = Math.max(...activity.map((point) => point.count), 4);
+        const step = Math.ceil(max / 4);
+        const x = (i) => 68 + i * 612 / Math.max(activity.length - 1, 1);
+        const y = (value) => 125 - value * 108 / (step * 4);
+        const points = activity.map((point, index) => x(index) + ',' + y(point.count)).join(' ');
+        const ticks = [...new Set([0, Math.floor((activity.length - 1) / 2), activity.length - 1])];
+        const shortDay = (day) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(day)); %>
+      <svg class="overview-chart" viewBox="0 0 696 156" role="group" aria-label="Flagged activity by day. Daily counts are available below.">
+        <% for (let i = 0; i <= 4; i++) { %>
+          <line class="chart-gridline" x1="68" y1="<%= y(i * step) %>" x2="680" y2="<%= y(i * step) %>"/>
+          <text x="58" y="<%= y(i * step) + 4 %>" text-anchor="end"><%= num(i * step) %></text>
+        <% } %>
+        <polygon class="chart-area" points="<%= x(0) %>,125 <%= points %> <%= x(activity.length - 1) %>,125"/>
+        <polyline class="chart-line" points="<%= points %>"/>
+        <% activity.forEach((point, index) => { %>
+          <circle class="chart-point" tabindex="0" aria-label="<%= point.day %>: <%= num(point.count) %> events" data-event-point="<%= point.day %> · <%= num(point.count) %> events" cx="<%= x(index) %>" cy="<%= y(point.count) %>" r="3"><title><%= point.day %> · <%= num(point.count) %> events</title></circle>
+        <% }); %>
+        <% ticks.forEach((index) => { %><text x="<%= x(index) %>" y="147" text-anchor="<%= index === 0 ? 'start' : index === activity.length - 1 ? 'end' : 'middle' %>"><%= shortDay(activity[index].day) %></text><% }); %>
+      </svg>
+      <output class="chart-readout" data-chart-readout aria-live="polite"></output>
+      <details class="daily-counts">
+        <summary>Daily counts</summary>
+        <table class="dense">
+          <thead><tr><th scope="col">Date</th><th scope="col">Flagged events</th></tr></thead>
+          <tbody><% activity.forEach((point) => { %><tr><td><%= point.day %></td><td><%= num(point.count) %></td></tr><% }); %></tbody>
+        </table>
+      </details>
+    <% } else { %><p class="empty">No event activity is available in the current snapshot.</p><% } %>
+    <% if (snapshot.refreshed_at) { %><small class="subtle refresh-time">Oracle snapshot refreshed <%= fmt(snapshot.refreshed_at) %></small><% } %>
+  </section>
+  <div class="overview-side">
+    <section class="severity-section">
+      <div class="section-heading"><h2>Incident severity</h2><span class="subtle">Active</span></div>
+      <ul class="severity-chart">
+        <% severity.forEach((item) => { %><li>
+          <span><%= item.label[0] + item.label.slice(1).toLowerCase() %></span>
+          <meter class="severity-<%= item.label.toLowerCase() %>" min="0" max="<%= active || 1 %>" value="<%= item.count %>" aria-hidden="true"></meter>
+          <strong><%= num(item.count) %></strong>
+        </li><% }); %>
       </ul>
-    </aside>
+    </section>
+    <%- include('partials/infrastructure') %>
   </div>
-</section>
-
-<section class="stats" aria-label="Key numbers">
-  <div class="stats-inner">
-    <a class="stat hot" href="/incidents"><span class="label"><%- icon('shield-alert') %>Open incidents</span><span class="value"><%= num(kpi.open_incidents) %></span></a>
-    <a class="stat hot" href="/incidents"><span class="label"><%- icon('flame') %>Critical, still open</span><span class="value"><%= num(kpi.critical_open) %></span></a>
-    <a class="stat warm" href="/incidents"><span class="label"><%- icon('clock') %>Past their SLA</span><span class="value"><%= num(kpi.overdue) %></span></a>
-    <a class="stat" href="/blocklist"><span class="label"><%- icon('ban') %>Blocked IPs</span><span class="value"><%= num(kpi.blocked) %></span></a>
-    <a class="stat" href="/logs"><span class="label"><%- icon('database') %>Log events stored</span><span class="value"><%= num(kpi.total_events) %></span></a>
-    <a class="stat" href="/reports?r=cube"><span class="label"><%- icon('activity') %>Suspicious events</span><span class="value"><%= num(kpi.suspicious_events) %></span></a>
-  </div>
-</section>
-
-<div class="dash">
-  <% if (flash) { %><div class="flash <%= flash.type %>"><%- icon(flash.type === 'ok' ? 'circle-check' : 'triangle-alert') %><span><%= flash.text %></span></div><% } %>
-
-  <section class="grid main-side">
-    <div class="panel">
-      <div class="panel-head"><h3>Suspicious events per day</h3><span class="muted small">by event type</span></div>
-      <div class="chart-box tall"><canvas id="trend" aria-label="Suspicious events per day"></canvas></div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h3>Incidents by type</h3><span class="muted small">object subtypes</span></div>
-      <div class="donut-wrap chart-box">
-        <canvas id="types" aria-label="Incidents by type"></canvas>
-        <div class="donut-center"><div><strong><%= chart.byType.data.reduce(function (a, b) { return a + b; }, 0) %></strong><span>incidents</span></div></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="grid main-side">
-    <div class="panel">
-      <div class="panel-head"><h3>When attacks happen</h3><span class="muted small">suspicious events by hour of day</span></div>
-      <% if (!heat.days.length) { %>
-        <p class="empty">No events in the last 14 days.</p>
-      <% } else { %>
-      <div class="heat" role="img" aria-label="Heat map of suspicious events by day and hour">
-        <span></span>
-        <% for (let h = 0; h < 24; h++) { %><span class="hour"><%= h % 3 === 0 ? String(h).padStart(2, '0') : '' %></span><% } %>
-        <% heat.days.forEach(function (d) { %>
-          <span class="day"><%= d.slice(5) %></span>
-          <% for (let h = 0; h < 24; h++) {
-               const c = heat.cell[d + '|' + h] || 0;
-               const t = c / heat.max;
-               const bg = c === 0 ? '' : 'background:rgba(255,90,54,' + (0.12 + 0.88 * t).toFixed(2) + ')'; %>
-            <span class="cell" style="<%= bg %>" title="<%= d %> <%= String(h).padStart(2, '0') %>:00, <%= c %> events"></span>
-          <% } %>
-        <% }) %>
-      </div>
-      <div class="heat-legend">Fewer <i></i> More</div>
-      <% } %>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h3>Top source countries</h3><span class="muted small">excluding Pakistan</span></div>
-      <div class="chart-box tall"><canvas id="countries" aria-label="Top source countries"></canvas></div>
-    </div>
-  </section>
-
-  <section class="panel flush">
-    <div class="panel-head pad"><h3>Latest incidents</h3><a href="/incidents" class="btn small">View all incidents</a></div>
-    <% if (!recent.length) { %>
-      <p class="empty"><%- icon('radar') %>No incidents yet. Load the logs, then run detection on the Admin page.</p>
-    <% } else { %>
-    <table>
-      <thead><tr><th>Ticket</th><th>Type</th><th>Site</th><th>Source IP</th><th>Severity</th><th>Status</th><th>Opened</th></tr></thead>
-      <tbody>
-      <% recent.forEach(function (r) { %>
-        <tr class="link-row" onclick="location.href='/incidents/<%= r.incident_id %>'">
-          <td><a class="mono" href="/incidents/<%= r.incident_id %>"><%= r.ticket_no %></a></td>
-          <td><%- include('partials/type', { t: r.type_name }) %></td>
-          <td><%= r.site_code %></td>
-          <td class="mono"><%= r.src_ip %></td>
-          <td><%- include('partials/sev', { s: r.severity }) %></td>
-          <td><%- include('partials/status', { st: r.status }) %></td>
-          <td><%= fmt(r.opened_at) %></td>
-        </tr>
-      <% }) %>
-      </tbody>
-    </table>
-    <% } %>
-  </section>
 </div>
 
-<script src="/vendor/chart.umd.js"></script>
-<script>window.CHART = <%- JSON.stringify(chart).replace(/</g, '\\u003c') %>;</script>
-<script src="/js/dashboard.js"></script>
+<section class="recent-incidents" aria-labelledby="recent-heading">
+  <div class="section-heading"><h2 id="recent-heading">Recent incidents</h2><a class="text-action" href="/incidents?status=ALL">View all incidents <img width="16" height="16" alt="" src="/assets/icons/arrow-right.svg"></a></div>
+  <% if (!recent.length) { %><p class="empty">No incidents recorded.</p><% } else { %>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Recent incident table">
+      <table>
+        <thead><tr><th scope="col">Incident</th><th scope="col">Ticket</th><th scope="col">Site</th><th scope="col">Severity</th><th scope="col">Analyst</th><th scope="col">Status</th></tr></thead>
+        <tbody><% recent.forEach((item) => { %>
+          <tr>
+            <td><a class="incident-name" href="/incidents/<%= item.incident_id %>"><%- include('partials/threat', { value: item.type_name }) %></a></td>
+            <td class="mono"><%= item.ticket_no %></td>
+            <td><%= item.city || item.site_code %></td>
+            <td><%- include('partials/sev', { s: item.severity }) %></td>
+            <td><span class="person"><%- include('partials/avatar', { name: item.analyst_name }) %><%= item.analyst_name || 'Unassigned' %></span></td>
+            <td><span class="status st-<%= human(item.status) %>"><%= human(item.status) %></span></td>
+          </tr>
+        <% }); %></tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
 <%- include('partials/footer') %>

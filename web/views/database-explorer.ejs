@@ -1,0 +1,52 @@
+<%- include('partials/header') %>
+<header class="page-head"><h1>Database Explorer</h1></header>
+<div class="explorer">
+  <aside class="explorer-tree" aria-label="Database objects">
+    <% sites.forEach(code => { %>
+      <details <%= code === site ? 'open' : '' %>>
+        <summary><%= human('TV_' + code) %></summary>
+        <ul><% categories.forEach(category => { %><li><a href="<%= routeUrl(base, { site: code, type: category }) %>" <%= code === site && category === type ? 'aria-current="location"' : '' %>><%= human(category) %></a></li><% }); %></ul>
+        <% if (code === site) { %>
+          <details class="object-branch" open>
+            <summary><%= human(type) %> objects</summary>
+            <form class="operation-form" method="get" action="<%= base %>">
+              <input type="hidden" name="site" value="<%= site %>"><input type="hidden" name="type" value="<%= type %>">
+              <label>Find object<input name="q" value="<%= search %>" maxlength="80"></label><button class="btn tiny">Search</button>
+            </form>
+            <ul class="explorer-objects"><% objects.forEach(item => { %>
+              <li><a href="<%= routeUrl(base, { site, type, q: search, object: item.object_name, sub: item.subobject_name, page: treePager.page, size: treePager.size }) %>"
+                <%= object?.object_name === item.object_name && object?.subobject_name === item.subobject_name ? 'aria-current="page"' : '' %>><%= item.subobject_name || item.object_name %></a></li>
+            <% }); %></ul>
+            <% if (treePager.pages > 1) { %><%- include('partials/pager', { pager: treePager, filters: { site, type, q: search }, base }) %><% } %>
+          </details>
+        <% } %>
+      </details>
+    <% }); %>
+  </aside>
+  <section class="explorer-detail">
+    <% if (!object) { %><p class="empty">No matching objects.</p><% } else { %>
+      <div class="section-heading"><h2><%= object.object_name %><%= object.subobject_name ? ' / ' + object.subobject_name : '' %></h2>
+        <% if (sql) { %><%- include('partials/sql-drawer', { sql: definition ? definition : sql, purpose: definition ? 'Oracle object definition retrieved with DBMS_METADATA.' : 'Oracle metadata and bounded previews.', failed: false, rowCount: data.length, definitionOnly: Boolean(definition) }) %><% } %>
+      </div>
+      <%- include('partials/tabs', { base, tabs, selected, tabLabel: 'Object details', tabContext: { site, type, q: search, object: object.object_name, sub: object.subobject_name, page: treePager.page, size: treePager.size } }) %>
+      <% if (selected === 'overview') { %><dl class="facts"><dt>Schema</dt><dd><%= 'TV_' + site %></dd><dt>Object type</dt><dd><%= object.object_type %></dd><dt>Status</dt><dd><%= object.status %></dd></dl><% } %>
+      <% if (selected !== 'definition' && (selected !== 'overview' || data.length)) { %><%- include('partials/data-table', { rows: data, technical: true, tableLabel: tabs[selected] }) %><% } %>
+      <% if (pager) {
+        const context = { site, type, q: search, object: object.object_name, tab: 'preview', page: treePager.page, size: treePager.size };
+      %>
+        <div class="data-pager"><span><%= num(pager.total) %> matching records</span>
+          <form class="page-size" action="<%= base %>">
+            <% Object.entries(context).forEach(([key, value]) => { %><input type="hidden" name="<%= key %>" value="<%= value %>"><% }); %>
+            <label>Preview rows <select name="previewSize"><% pager.sizes.forEach(size => { %><option <%= size === pager.size ? 'selected' : '' %>><%= size %></option><% }); %></select></label><button class="btn tiny">Set</button>
+          </form>
+          <nav aria-label="Preview pages">
+            <% if (pager.page > 1) { %><a class="btn tiny" href="<%= routeUrl(base, { ...context, previewSize: pager.size, previewPage: pager.page - 1 }) %>">Previous</a><% } %>
+            <span>Page <%= pager.page %> of <%= pager.pages %></span>
+            <% if (pager.page < pager.pages) { %><a class="btn tiny" href="<%= routeUrl(base, { ...context, previewSize: pager.size, previewPage: pager.page + 1 }) %>">Next</a><% } %>
+          </nav>
+        </div>
+      <% } %>
+    <% } %>
+  </section>
+</div>
+<%- include('partials/footer') %>

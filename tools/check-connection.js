@@ -6,8 +6,8 @@ const oracledb = require('oracledb');
 (async () => {
   const cfg = {
     user: process.env.DB_USER || 'tv_central',
-    password: process.env.DB_PASSWORD || 'tvpass123',
-    connectString: process.env.DB_CONNECT || 'localhost:1521/XEPDB1',
+    password: process.env.DB_PASSWORD,
+    connectString: process.env.DB_CONNECT || 'localhost:1521/FREEPDB1',
   };
   try {
     const conn = await oracledb.getConnection(cfg);

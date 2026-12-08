@@ -1,0 +1,8 @@
+<%- include('partials/header') %>
+<header class="page-head"><h1>Settings</h1></header>
+<section class="account">
+  <h2>Your account</h2>
+  <p class="person"><%- include('partials/avatar', { name: user.name }) %><strong><%= user.name %></strong></p>
+  <dl class="facts"><dt>Username</dt><dd><%= user.username %></dd><dt>Role</dt><dd><%= human(user.role) %></dd></dl>
+</section>
+<%- include('partials/footer') %>

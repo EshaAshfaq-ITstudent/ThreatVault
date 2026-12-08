@@ -1,5 +1,5 @@
 // Oracle connection pool and small helpers.
-// The app always connects as tv_central. The logged in username is sent as
+// The central pool connects as the configured application schema. The username is sent as
 // CLIENT_IDENTIFIER so the audit triggers can record who did what.
 const oracledb = require('oracledb');
 
@@ -10,14 +10,14 @@ let pool = null;
 
 async function getPool() {
   if (pool) return pool;
-  pool = await oracledb.createPool({
+  pool = oracledb.createPool({
     user: process.env.DB_USER || 'tv_central',
-    password: process.env.DB_PASSWORD || 'tvpass123',
-    connectString: process.env.DB_CONNECT || 'localhost:1521/XEPDB1',
+    password: process.env.DB_PASSWORD,
+    connectString: process.env.DB_CONNECT,
     poolMin: 1,
     poolMax: 8,
     poolIncrement: 1,
-  });
+  }).catch(error => { pool = null; throw error; });
   return pool;
 }
 
@@ -59,12 +59,17 @@ function run(sql, binds = {}, user) {
 // Turns "ORA-20011: Incident already closed\nORA-06512: at ..." into a clean message
 function cleanError(err) {
   const msg = (err && err.message) || String(err);
-  const first = msg.split('\n')[0];
+  let first = msg.split('\n')[0];
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value && /^(?:DB_PASSWORD|SITE_PASSWORD(?:_[A-Z]{3})?|SESSION_SECRET)$/.test(key)) {
+      first = first.replaceAll(value, '[redacted]');
+    }
+  }
   return first.replace(/^ORA-20\d{3}: /, '');
 }
 
 async function close() {
-  if (pool) await pool.close(5);
+  if (pool) await (await pool).close(5);
 }
 
-module.exports = { oracledb, query, one, run, cleanError, close, getPool };
+module.exports = { oracledb, query, one, run, cleanError, close, getPool, withConn, lowerKeys };

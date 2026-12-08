@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+<header class="page-head"><div><h1>Backup &amp; Recovery</h1><p class="subtle">Oracle Data Pump backups and isolated restore verification.</p></div></header>
+<%- include('partials/tabs', { base, tabs: { backups: 'Backups', restores: 'Restore Tests' }, selected: tab, tabLabel: 'Backup workflows', tabContext: {} }) %>
+<% if (tab === 'backups') { %>
+  <form class="operation-form" method="post" action="<%= base %>" data-operation-form><label>Site<select name="site"><% regions.forEach(code => { %><option value="<%= code %>"><%= human(code) %></option><% }); %></select></label><button class="btn primary">Create backup</button></form>
+  <div class="data-table"><table><thead><tr><th>Backup file</th><th>Site</th><th>Size</th><th>Created</th><th>Status</th><th>Operations</th></tr></thead><tbody>
+    <% entries.forEach((file, i) => { %><tr>
+      <td class="mono"><%= file.filename %></td><td><%= human(file.site) %></td><td><%= typeof file.bytes === 'number' ? num(file.bytes) + ' B' : '—' %></td><td><time><%= displayTime(new Date(file.created)) %></time></td><td><%= file.status %></td>
+      <td><div class="row"><%- include('partials/record-drawer', { drawerId: 'dump-' + i, drawerTitle: 'Data Pump backup', buttonLabel: 'Log', facts: { File: file.filename, Status: file.status, 'Backup snapshot rows': file.sourceCount, Log: file.log } }) %>
+        <% if (file.restoreReady) { %><form method="post" action="<%= base %>/restore" data-operation-form><input type="hidden" name="filename" value="<%= file.filename %>"><button class="btn tiny">Run restore test</button></form><% } %></div></td>
+    </tr><% }); %></tbody></table></div>
+<% } else { %>
+  <p class="subtle">Restore tests write to uniquely named verification tables in the selected backup’s schema.</p>
+  <div class="data-table"><table><thead><tr><th>Site</th><th>Verification table</th><th>Snapshot rows</th><th>Restored rows</th><th>Status</th><th>Operation</th></tr></thead><tbody>
+    <% entries.forEach(job => { %><tr><td><%= human(job.site) %></td><td class="mono"><%= job.target %></td><td><%= job.sourceCount ?? 'Unknown' %></td><td><%= job.restored ?? '—' %></td><td><%= job.status %></td>
+      <td><%- include('partials/record-drawer', { drawerId: job.id, drawerTitle: 'Restore verification', buttonLabel: 'View result', facts: { Backup: job.dump, Status: job.status, 'Backup snapshot rows': job.sourceCount, 'Live source rows at test': job.liveCount, 'Restored rows': job.restored, 'Enabled constraints': job.constraints, 'Valid indexes': job.indexes, Log: job.log } }) %></td>
+    </tr><% }); %></tbody></table></div>
+<% } %>
+<% if (!entries.length) { %><p class="empty">No results recorded.</p><% } %>
+<%- include('partials/pager', { pager, base, filters: { tab } }) %>
+<% if (result?.log) { %><details><summary>Latest requested operation log</summary><pre class="sql"><%= result.log %></pre></details><% } %>
+<%- include('partials/footer') %>

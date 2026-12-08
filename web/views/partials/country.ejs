@@ -1,0 +1,5 @@
+﻿<% const entry = country(value); %>
+<span class="country">
+  <img src="<%= entry.code ? '/assets/flags/' + entry.code + '.svg' : '/assets/icons/globe.svg' %>" alt="" width="18" height="14">
+  <%= entry.name %>
+</span>

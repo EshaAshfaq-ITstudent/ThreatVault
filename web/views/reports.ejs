@@ -1,46 +1,46 @@
-<%- include('partials/header') %>
-<header class="page-head">
-  <div>
-    <h1><%- icon('chart-column', 'head-ico') %>Reports</h1>
-    <p class="muted">Each report shows one course concept. The SQL is shown so you can explain it in the demo.</p>
-  </div>
-</header>
-
-<div class="report-layout">
-  <nav class="report-list">
-    <% let lastLab = ''; reports.forEach(function (r) {
-         if (r.lab !== lastLab) { lastLab = r.lab; %><div class="group"><%= r.lab %></div><% } %>
-      <a href="/reports?r=<%= r.key %>" class="<%= r.key === report.key ? 'active' : '' %>"><%= r.title %></a>
-    <% }) %>
+﻿<%- include('partials/header') %>
+<header class="page-head"><h1>Reports</h1></header>
+<div class="report-workspace">
+  <nav class="report-list" aria-label="Available reports">
+    <% [...new Set(catalog.map(item => item.category))].forEach(category => { %>
+      <h3 class="group"><%= category %></h3>
+      <% catalog.filter(item => item.category === category).forEach(item => { %>
+        <a href="/reports?r=<%= item.key %>" <%= item.key === report.key ? 'aria-current="page"' : '' %> class="<%= item.key === report.key ? 'active' : '' %>"><%= item.title %></a>
+      <% }); %>
+    <% }); %>
   </nav>
-
-  <div>
-    <section class="panel">
-      <span class="pill"><%= report.lab %></span>
-      <h2><%= report.title %></h2>
-      <p><%= report.explain %></p>
-      <pre class="sql"><%= report.sql %></pre>
-    </section>
-
-    <section class="panel flush">
-      <% if (error) { %>
-        <p class="flash error"><%= error %></p>
-      <% } else if (!rows.length) { %>
-        <p class="empty">No rows returned.</p>
-      <% } else { const cols = Object.keys(rows[0]); %>
-        <div class="source-note pad"><%= rows.length %> rows</div>
-        <table>
-          <thead><tr><% cols.forEach(function (c) { %><th><%= c %></th><% }) %></tr></thead>
-          <tbody>
-          <% rows.forEach(function (r) { %>
-            <tr class="<%= Object.values(r).includes('ALL') ? 'total-row' : '' %>">
-              <% cols.forEach(function (c) { %><td><%= r[c] instanceof Date ? fmtDay(r[c]) : r[c] %></td><% }) %>
-            </tr>
-          <% }) %>
-          </tbody>
-        </table>
-      <% } %>
-    </section>
-  </div>
+  <section class="report-content">
+    <div class="section-heading"><h2><%= report.title %></h2>
+      <%- include('partials/sql-drawer', { sql: statement, purpose: report.explain + ' Bind values are supplied by the search and pagination controls.', failed: Boolean(error), rowCount: rows.length }) %>
+    </div>
+    <p class="subtle"><%= report.explain %></p>
+    <% if (report.key === 'intersect' && pager) { %>
+      <div class="correlation" aria-label="All three sites share the matching source IPs">
+        <div class="correlation-sites"><span>Karachi</span><span>Lahore</span><span>Islamabad</span></div>
+        <div class="correlation-result"><strong><%= num(pager.total) %></strong> matching shared IPs</div>
+      </div>
+    <% } else if (chart.length) { const max = chart[0].value || 1; %>
+      <ul class="rankings report-chart" aria-label="<%= report.key === 'methods' ? 'Average adjusted risk by severity' : 'Summary of matching results' %>"><% chart.forEach(row => { %><li>
+        <% if (['cube', 'union'].includes(report.key)) { %><%- include('partials/country', { value: row.label }) %><% } else { %><span><%= human(row.label) %></span><% } %>
+        <meter min="0" max="<%= max %>" value="<%= row.value %>" aria-hidden="true"></meter><strong><%= num(row.value) %></strong>
+      </li><% }); %></ul>
+    <% } %>
+    <% if (chartError) { %><p class="subtle">Chart unavailable. <%= chartError %></p><% } %>
+    <div class="section-heading">
+      <form class="operation-form" action="/reports">
+        <input type="hidden" name="r" value="<%= report.key %>">
+        <label>Search results<input name="q" value="<%= search %>" maxlength="80"></label>
+        <% if (dimension) { %><label><%= dimension.label %><select name="filter"><option value="">All</option>
+          <% dimension.values.forEach(value => { %><option value="<%= value %>" <%= filter === value ? 'selected' : '' %>><%= human(value) %></option><% }); %>
+        </select></label><% } %>
+        <button class="btn">Search</button>
+      </form>
+      <% if (pager) { %><a class="btn small" href="<%= routeUrl('/reports', { r: report.key, q: search, filter, export: 'csv' }) %>">Export CSV</a><% } %>
+    </div>
+    <% if (error) { %><p class="flash error" role="alert"><%= error %></p><% } else { %>
+      <%- include('partials/data-table', { rows, tableLabel: report.title }) %>
+      <%- include('partials/pager', { pager, base: '/reports', filters: { r: report.key, q: search, filter } }) %>
+    <% } %>
+  </section>
 </div>
 <%- include('partials/footer') %>

@@ -1,0 +1,12 @@
+﻿<div class="data-pager">
+  <span><%= pager.total ? num(pager.offset + 1) + '–' + num(Math.min(pager.offset + pager.size, pager.total)) + ' of ' + num(pager.total) : '0 results' %></span>
+  <form method="get" action="<%= base %>" class="page-size">
+    <% Object.entries(filters).forEach(([key,value]) => { if (key !== 'page' && key !== 'size' && value !== '') { %><input type="hidden" name="<%= key %>" value="<%= value %>"><% } }); %>
+    <label>Rows <select name="size"><% pager.sizes.forEach(size => { %><option value="<%= size %>" <%= size === pager.size ? 'selected' : '' %>><%= size %></option><% }); %></select></label><button class="btn tiny">Set</button>
+  </form>
+  <nav aria-label="Result pages">
+    <% if (pager.page > 1) { %><a class="btn tiny" href="<%= routeUrl(base, {...filters, size: pager.size, page: pager.page - 1}) %>">Previous</a><% } %>
+    <span>Page <%= pager.page %> of <%= pager.pages %></span>
+    <% if (pager.page < pager.pages) { %><a class="btn tiny" href="<%= routeUrl(base, {...filters, size: pager.size, page: pager.page + 1}) %>">Next</a><% } %>
+  </nav>
+</div>

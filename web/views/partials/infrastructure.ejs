@@ -1,0 +1,17 @@
+<section class="overview-infra">
+  <div class="section-heading">
+    <h2>Database infrastructure</h2>
+    <% if (path === '/') { %><a class="text-action" href="/infrastructure" aria-label="View database infrastructure"><img src="/assets/icons/arrow-up-right.svg" width="17" height="17" alt=""></a><% } %>
+  </div>
+  <p class="subtle">Logical distribution in one Oracle PDB</p>
+  <div class="infra-hub"><img src="/assets/icons/database.svg" width="18" height="18" alt=""><code>TV_CENTRAL</code></div>
+  <div class="infra-sites">
+  <% sites.forEach((site) => { %>
+    <div class="infra-node">
+      <span><i class="state-dot <%= site.reachable ? 'online' : 'offline' %>" aria-hidden="true"></i><%= site.city %></span>
+      <small><%= site.reachable ? 'Reachable' : 'Unavailable' %></small>
+      <% if (path !== '/') { %><code>TV_<%= site.code %></code><small><%= site.link.toUpperCase() %></small><% } %>
+    </div>
+  <% }); %>
+  </div>
+</section>

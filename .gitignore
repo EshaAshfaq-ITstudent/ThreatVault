@@ -1,6 +1,43 @@
+# Dependencies and caches
 node_modules/
+.npm-cache/
+npm-debug.log*
+
+# Local configuration and credentials
 .env
-data/*.csv
-data/*.log
-data/*.bad
+.env.*
+!.env.example
+.npmrc
+/sql/config.sql
+/scripts/config.bat
+/SETUP.bat
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.sso
+*.par
+
+# Generated datasets and operational evidence
+/data/*
+!/data/.gitkeep
+/threatvault_dump/
+*.csv
 *.dmp
+*.log
+*.bad
+*.dsc
+*.trc
+*.trm
+*.lst
+*.spool
+
+# Temporary files and editor artifacts
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+tmp/
+temp/

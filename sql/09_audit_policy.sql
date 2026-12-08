@@ -1,6 +1,6 @@
 -- ============================================================
 -- 09 Database level auditing (Lab 14), run as SYSTEM
--- Oracle 21c uses UNIFIED AUDITING: create a policy, then enable it.
+-- Oracle AI Database 26ai uses Unified Auditing.
 -- Records appear in UNIFIED_AUDIT_TRAIL.
 -- ============================================================
 
@@ -16,9 +16,5 @@ CREATE AUDIT POLICY tv_evidence_policy
           UPDATE ON tv_central.detection_rule;
 
 AUDIT POLICY tv_evidence_policy;
-
--- Classic syntax from the lab manual, for reference only.
--- Oracle 23ai and newer accept only unified auditing, so these lines are commented out:
---   AUDIT DELETE ON tv_khi.log_event BY ACCESS;
 
 PROMPT Audit policy tv_evidence_policy enabled.

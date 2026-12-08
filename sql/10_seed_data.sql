@@ -1,10 +1,6 @@
 -- ============================================================
 -- 10 Seed data (schema tv_central)
--- Web app logins:
---   admin    / admin123    (ADMIN)
---   esha     / analyst123  (ANALYST)
---   maham    / analyst123  (ANALYST)
---   mujtaba  / analyst123  (ANALYST)
+-- Application accounts use the local bcrypt hashes supplied in sql/config.sql.
 -- ============================================================
 
 INSERT INTO site VALUES ('KHI', 'Karachi Head Office', 'Karachi',   'KHI_LINK');
@@ -39,19 +35,19 @@ BEGIN
 END;
 /
 
-INSERT INTO analyst VALUES (1, 'Esha Ashfaq', 'MORNING', '02-235232-002@student.bahria.edu.pk', 'Y');
-INSERT INTO analyst VALUES (2, 'Maham Imran', 'EVENING', '02-235232-030@student.bahria.edu.pk', 'Y');
-INSERT INTO analyst VALUES (3, 'Mujtaba',     'NIGHT',   '02-235232-048@student.bahria.edu.pk', 'Y');
+INSERT INTO analyst VALUES (1, 'Karachi Analyst', 'MORNING', NULL, 'Y');
+INSERT INTO analyst VALUES (2, 'Lahore Analyst', 'EVENING', NULL, 'Y');
+INSERT INTO analyst VALUES (3, 'Islamabad Analyst',     'NIGHT',   NULL, 'Y');
 INSERT INTO analyst VALUES (4, 'SOC Admin',   'MORNING', 'admin@threatvault.local',             'Y');
 
 INSERT INTO app_user (username, password_hash, role, analyst_id) VALUES
-  ('admin',   '$2b$10$U1c3wtOoXaffAD6frtM2S.QAEti0zzEZisiwG6YuGDtvXNM5wd3ES', 'ADMIN',   4);
+  ('admin',   '&admin_hash', 'ADMIN',   4);
 INSERT INTO app_user (username, password_hash, role, analyst_id) VALUES
-  ('esha',    '$2b$10$LRPwVnkH2/veq84u70ReNud0ZVK8DpCz6yPibS62eWUjrO36WeoN2', 'ANALYST', 1);
+  ('esha',    '&analyst_hash', 'ANALYST', 1);
 INSERT INTO app_user (username, password_hash, role, analyst_id) VALUES
-  ('maham',   '$2b$10$LRPwVnkH2/veq84u70ReNud0ZVK8DpCz6yPibS62eWUjrO36WeoN2', 'ANALYST', 2);
+  ('maham',   '&analyst_hash', 'ANALYST', 2);
 INSERT INTO app_user (username, password_hash, role, analyst_id) VALUES
-  ('mujtaba', '$2b$10$LRPwVnkH2/veq84u70ReNud0ZVK8DpCz6yPibS62eWUjrO36WeoN2', 'ANALYST', 3);
+  ('mujtaba', '&analyst_hash', 'ANALYST', 3);
 
 -- Detection rules: threshold = events from one IP inside one hour
 INSERT INTO detection_rule VALUES (1, 'Brute force login',   'LOGIN_FAIL',    20,  'HIGH',     'BRUTEFORCE', 'Y');

@@ -1,60 +1,60 @@
-<%- include('partials/header') %>
-<header class="page-head">
-  <div>
-    <h1><%- icon('file-search', 'head-ico') %>Audit trail</h1>
-    <p class="muted">Two levels of auditing: application level (triggers write to our own tables) and database level (Oracle unified audit policy).</p>
-  </div>
-</header>
-
-<section class="panel flush">
-  <h3 class="pad">1. Application audit: <code>AUDIT_LOG</code> <small class="muted">(triggers on incidents, blocklist, rules)</small></h3>
-  <% if (!appLog.length) { %><p class="empty">Nothing recorded yet.</p><% } else { %>
-  <table class="dense">
-    <thead><tr><th>Time</th><th>Table</th><th>Action</th><th>Record</th><th>Old value</th><th>New value</th><th>DB user</th><th>App user</th></tr></thead>
-    <tbody>
-    <% appLog.forEach(function (r) { %>
-      <tr><td class="mono"><%= fmt(r.log_time) %></td><td><%= r.table_name %></td>
-          <td><span class="act act-<%= r.action.toLowerCase() %>"><%= r.action %></span></td>
-          <td class="mono"><%= r.record_id %></td><td class="trunc"><%= r.old_value %></td><td class="trunc"><%= r.new_value %></td>
-          <td><%= r.db_user %></td><td><strong><%= r.app_user %></strong></td></tr>
-    <% }) %>
-    </tbody>
-  </table>
-  <% } %>
-</section>
-
-<section class="panel flush">
-  <h3 class="pad">2. Site log tampering: <code>LOG_CHANGE_AUDIT</code> <small class="muted">(trigger at each site, read over DB links)</small></h3>
-  <% if (siteError) { %><p class="flash error"><%= siteError %></p>
-  <% } else if (!siteLog.length) { %><p class="empty">No log rows were changed or deleted. Try the "Audit demo" button on the Admin page.</p>
-  <% } else { %>
-  <table class="dense">
-    <thead><tr><th>When</th><th>Site</th><th>Change</th><th>Event id</th><th>Source IP</th><th>Event time</th><th>DB user</th><th>OS user</th></tr></thead>
-    <tbody>
-    <% siteLog.forEach(function (r) { %>
-      <tr><td class="mono"><%= fmt(r.changed_at) %></td><td><%= r.site_code %></td>
-          <td><span class="act act-delete"><%= r.change_type %></span></td><td><%= r.event_id %></td>
-          <td class="mono"><%= r.src_ip %></td><td><%= fmt(r.event_time) %></td><td><%= r.db_user %></td><td><%= r.os_user %></td></tr>
-    <% }) %>
-    </tbody>
-  </table>
-  <% } %>
-</section>
-
-<section class="panel flush">
-  <h3 class="pad">3. Database audit: <code>UNIFIED_AUDIT_TRAIL</code> <small class="muted">(policy TV_EVIDENCE_POLICY)</small></h3>
-  <% if (unifiedError) { %><p class="flash error"><%= unifiedError %></p>
-  <% } else if (!unified.length) { %><p class="empty">No records yet. Oracle may write them with a short delay.</p>
-  <% } else { %>
-  <table class="dense">
-    <thead><tr><th>Time</th><th>DB user</th><th>Action</th><th>Schema</th><th>Object</th><th>Policy</th></tr></thead>
-    <tbody>
-    <% unified.forEach(function (r) { %>
-      <tr><td class="mono"><%= fmt(r.event_time) %></td><td><%= r.dbusername %></td><td><%= r.action_name %></td>
-          <td><%= r.object_schema %></td><td><%= r.object_name %></td><td><%= r.unified_audit_policies %></td></tr>
-    <% }) %>
-    </tbody>
-  </table>
-  <% } %>
-</section>
+﻿<%- include('partials/header') %>
+<header class="page-head"><h1>Audit &amp; Access</h1></header>
+<% const base = '/audit'; %>
+<%- include('partials/tabs', { base, tabs, selected: tab, tabLabel: 'Audit and access areas', tabContext: {} }) %>
+<% if (tab === 'evidence') { %>
+  <p class="subtle">Regional triggers record evidence changes within the same transaction. Rolling back the operation also rolls back its trigger record.</p>
+  <% if (admin) { %><form class="operation-form" method="post" action="/audit/evidence-test">
+    <label>Site<select name="site"><% sites.forEach(site => { %><option value="<%= site %>"><%= human(site) %></option><% }); %></select></label>
+    <button class="btn">Run controlled audit test</button>
+  </form><% } %>
+  <% if (tested) { %><dl class="facts inspection-facts">
+    <dt>Evidence site</dt><dd><%= human(tested.site) %></dd><dt>Event ID</dt><dd><%= tested.eventId %></dd>
+    <dt>Trigger rows before test</dt><dd><%= tested.before %></dd><dt>Trigger rows inside transaction</dt><dd><%= tested.logged %></dd>
+    <dt>Trigger rows after rollback</dt><dd><%= tested.after %></dd>
+  </dl><% } %>
+<% } else if (tab === 'unified') { %><p class="subtle">Oracle Unified Audit persists policy records independently of the evidence transaction.</p><% } %>
+<form class="operation-form" action="<%= base %>">
+  <input type="hidden" name="tab" value="<%= tab %>"><label>Search <%= tabs[tab].toLowerCase() %><input name="q" value="<%= q %>" maxlength="80"></label>
+  <label><%= tab === 'users' ? 'Created on' : 'Activity date' %><input type="date" name="day" value="<%= day %>"></label><button class="btn">Search</button>
+</form>
+<% if (error) { %><p class="flash error" role="alert"><%= error %></p><% }
+else if (tab === 'users') { %>
+  <div class="data-table"><table><thead><tr><th>User</th><th>Username</th><th>Role</th><th>Created</th></tr></thead><tbody>
+    <% rows.forEach(row => { %><tr><td class="person"><%- include('partials/avatar', { name: row.full_name || row.username }) %><%= row.full_name || row.username %></td><td><%= row.username %></td><td><%= human(row.role) %></td><td><time><%= displayTime(row.created_at) %></time></td></tr><% }); %>
+  </tbody></table></div>
+  <details class="resolution"><summary>Add application user</summary>
+    <form class="operation-form" method="post" action="/admin/users">
+      <label>Username<input name="username" minlength="3" maxlength="30" required></label>
+      <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" required></label>
+      <label>Role<select name="role"><option value="ANALYST">Analyst</option><option value="ADMIN">Administrator</option></select></label>
+      <label>Linked analyst<select name="analyst_id"><option value="">Unassigned</option><% analysts.forEach(analyst => { %><option value="<%= analyst.analyst_id %>"><%= analyst.full_name %></option><% }); %></select></label>
+      <button class="btn primary">Create user</button>
+    </form>
+  </details>
+  <details class="resolution"><summary>Oracle permissions for the application schema</summary>
+    <%- include('partials/data-table', { rows: grants, technical: true, tableLabel: 'Oracle grants' }) %>
+  </details>
+<% } else { %>
+  <div class="data-table" role="region" aria-label="<%= tabs[tab] %>" tabindex="0"><table>
+  <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Record or object</th><% if (tab === 'unified') { %><th>Outcome</th><% } %><th>Details</th></tr></thead>
+  <tbody><% rows.forEach((row, index) => {
+    const actor = row.full_name || row.app_user || row.dbusername || row.db_user;
+    const action = actionLabel(row) || human(row.action || row.change_type || row.action_name);
+    const target = row.record_id || row.object_name || row.src_ip;
+    const facts = {
+      activity: { 'Application username': row.app_user, 'Database username': row.db_user, Table: row.table_name, Record: row.record_id, Operation: row.action, 'Old value': row.old_value, 'New value': row.new_value },
+      evidence: { Site: human(row.site_code), 'Event ID': row.event_id, 'Source IP': row.src_ip, 'Original event time': displayTime(row.event_time), 'Database user': row.db_user, 'OS user': row.os_user, Operation: row.change_type },
+      unified: { Schema: row.object_schema, Object: row.object_name, Policy: row.unified_audit_policies, 'Return code': row.return_code, Operation: row.action_name },
+    }[tab]; %>
+    <tr><td><time><%= displayTime(row.occurred_at) %></time></td>
+      <td><span class="person"><%- include('partials/avatar', { name: actor }) %><%= actor || 'Unknown actor' %></span></td>
+      <td><%= action %></td><td><%= target ? (tab === 'unified' ? human(target) : target) : '—' %></td>
+      <% if (tab === 'unified') { %><td><%= row.return_code === 0 ? 'Success' : 'Failed (' + row.return_code + ')' %></td><% } %>
+      <td><%- include('partials/record-drawer', { drawerId: 'audit-' + index, drawerTitle: action, buttonLabel: 'Inspect', facts }) %></td>
+    </tr><% }); %>
+  </tbody></table></div>
+<% } %>
+<% if (!rows.length && !error) { %><p class="empty">No matching records.</p><% } %>
+<% if (pager) { %><%- include('partials/pager', { pager, base, filters: { tab, q, day } }) %><% } %>
 <%- include('partials/footer') %>

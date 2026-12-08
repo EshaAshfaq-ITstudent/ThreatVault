@@ -161,15 +161,20 @@ function generateSite(site) {
   return rows;
 }
 
-fs.mkdirSync(OUT_DIR, { recursive: true });
 const header = 'site_code,event_time,asset_id,src_ip,src_country,dst_port,event_type,action,username,detail';
-let total = 0;
-for (const site of SITES) {
+function csvFor(code) {
+  const site = SITES.find(item => item.code === code);
+  if (!site) throw new Error('Unknown demonstration site.');
   const rows = generateSite(site);
-  const file = path.join(OUT_DIR, `logs_${site.code}.csv`);
-  fs.writeFileSync(file, header + '\n' + rows.map((r) => r.map(csvValue).join(',')).join('\n') + '\n');
-  total += rows.length;
-  console.log(`${file}  ${rows.length} rows`);
+  return { csv: header + '\n' + rows.map(row => row.map(csvValue).join(',')).join('\n') + '\n', count: rows.length };
 }
-console.log(`Done. ${total} rows from ${fmt(startDay).slice(0, 10)} to ${fmt(endDay).slice(0, 10)}.`);
-console.log(`Shared attackers (show up in INTERSECT report): ${sharedAttackers.map((a) => a.ip).join(', ')}`);
+if (require.main === module) {
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  for (const site of SITES) {
+    const { csv, count } = csvFor(site.code);
+    const file = path.join(OUT_DIR, `logs_${site.code}.csv`);
+    fs.writeFileSync(file, csv);
+    console.log(`${file}  ${count} synthetic records`);
+  }
+}
+module.exports = { csvFor, header };

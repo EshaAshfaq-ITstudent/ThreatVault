@@ -3,13 +3,16 @@
 // Start: npm start   then open http://localhost:3000
 // ============================================================
 const path = require('path');
+const { randomBytes } = require('node:crypto');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const express = require('express');
 const session = require('express-session');
 const db = require('./db');
+const country = require('./country');
+const presentation = require('./presentation');
+const { url: routeUrl } = require('./query');
 const { requireLogin } = require('./routes/middleware');
-const visuals = require('./visuals');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -17,14 +20,26 @@ const PORT = process.env.PORT || 3000;
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
-// Chart.js served locally so charts work without internet
-app.get('/vendor/chart.umd.js', (req, res) => res.sendFile(path.join(__dirname, '..', 'node_modules', 'chart.js', 'dist', 'chart.umd.js')));
+const dependencies = path.join(__dirname, '..', 'node_modules');
+app.use('/assets/icons', express.static(path.join(dependencies, 'lucide-static', 'icons')));
+app.use('/assets/flags', express.static(path.join(dependencies, 'flag-icons', 'flags', '4x3')));
+for (const family of ['space-grotesk', 'ibm-plex-sans', 'ibm-plex-mono']) {
+  app.use('/assets/fonts', express.static(path.join(dependencies, '@fontsource', family, 'files')));
+}
 app.use(express.urlencoded({ extended: false }));
+app.use((req, res, next) => {
+  if (req.method === 'POST') {
+    const origin = req.get('Origin');
+    if (req.get('Sec-Fetch-Site') === 'cross-site') return res.sendStatus(403);
+    if (origin && origin !== req.protocol + '://' + req.get('host')) return res.sendStatus(403);
+  }
+  next();
+});
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'threatvault-dev-secret',
+  secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
-  cookie: { maxAge: 8 * 60 * 60 * 1000 },
+  cookie: { maxAge: 8 * 60 * 60 * 1000, sameSite: 'lax' },
 }));
 
 // Values every page can use
@@ -34,21 +49,24 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   res.locals.path = req.path;
+  Object.assign(res.locals, presentation, { country, routeUrl });
   res.locals.fmt = (d) => (d instanceof Date
     ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
     : (d == null ? '' : String(d)));
   res.locals.fmtDay = (d) => (d instanceof Date
     ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : (d == null ? '' : String(d)));
-  res.locals.icon = visuals.icon;
-  res.locals.attackMap = visuals.attackMap;
-  res.locals.siteMap = visuals.siteMap;
   res.locals.num = (n) => (n == null ? '0' : Number(n).toLocaleString('en-US'));
   next();
 });
 
 app.use(require('./routes/auth'));
 app.use(requireLogin);
-app.use(require('./routes/main'));
+app.use(require('./routes/overview'));
+app.use(require('./routes/database'));
+app.use(require('./routes/database-jobs'));
+app.use(require('./routes/security'));
+app.use(require('./routes/reports'));
+app.use(require('./routes/audit'));
 app.use(require('./routes/incidents'));
 app.use(require('./routes/admin'));
 
@@ -56,19 +74,21 @@ app.use((req, res) => res.status(404).render('error', { title: 'Not found', mess
 
 // Any error (for example Oracle not running) shows a friendly page
 app.use((err, req, res, _next) => {
-  console.error(err);
+  if (res.headersSent) return _next(err);
   const msg = db.cleanError(err);
+  console.error(req.method, req.path, err.code || err.name, msg);
+  const publicMessage = /^ORA-\d{5}:/.test(msg) ? msg : 'The request could not be completed.';
   const hint = /NJS-|ORA-12541|ORA-12514|ORA-01017|ECONNREFUSED/.test(msg)
-    ? 'Check that Oracle XE is running, that you ran sql/install.sql, and that .env has the right DB_CONNECT and password.'
+    ? 'Check that Oracle and its listener are running and that the existing connection configuration is correct.'
     : null;
-  res.status(500).render('error', { title: 'Something went wrong', message: msg, hint });
+  res.status(err.status === 413 ? 413 : 500).render('error', { title: 'Something went wrong', message: publicMessage, hint });
 });
 
 app.listen(PORT, () => {
   console.log(`ThreatVault running at http://localhost:${PORT}`);
   db.getPool()
     .then(() => console.log('Connected to Oracle as', process.env.DB_USER || 'tv_central'))
-    .catch((e) => console.error('Oracle connection failed:', e.message));
+    .catch((e) => console.error('Oracle connection failed:', db.cleanError(e)));
 });
 
 process.on('SIGINT', async () => { await db.close(); process.exit(0); });

@@ -1,0 +1,28 @@
+﻿<%- include('partials/header') %>
+<header class="page-head"><h1>Performance</h1></header>
+<% const base = '/database/performance'; %>
+<%- include('partials/tabs', { base, tabs, selected: tab, tabLabel: 'Performance areas', tabContext: {} }) %>
+<div class="section-heading"><h2><%= tabs[tab] %></h2>
+  <% if (sql) { %><%- include('partials/sql-drawer', { sql, purpose: tab === 'plans' ? 'Oracle explains a single-day range against the regional event table.' : 'Oracle dictionary metadata for the selected workspace.', failed: false, rowCount: data.length }) %><% } %>
+</div>
+<% if (tab !== 'views') { %>
+<form class="operation-form" action="<%= base %>">
+  <input type="hidden" name="tab" value="<%= tab %>">
+  <label>Site<select name="site"><% sites.forEach(item => { %><option value="<%= item %>" <%= site === item ? 'selected' : '' %>><%= human('TV_' + item) %></option><% }); %></select></label>
+  <% if (tab === 'plans') { %><label>Event day<input name="day" type="date" value="<%= day %>" required></label><% } %>
+  <% if (tab === 'health') { %><label>Status<select name="invalid"><option value="">All</option><option value="yes" <%= invalid ? 'selected' : '' %>>Invalid</option></select></label><% } %>
+  <button class="btn"><%= tab === 'plans' ? 'Explain query' : 'Apply' %></button>
+</form>
+<% } %>
+<% if (tab === 'plans' && data.length) { %><pre class="sql plan-output"><%= data.map(row => row.plan_table_output).join('\n') %></pre><% }
+else { %><%- include('partials/data-table', { rows: data, tableLabel: tabs[tab] }) %><% } %>
+<% if (tab === 'views') { %>
+  <% if (user.role === 'ADMIN') { %><form class="operation-form" method="post" action="/admin/refresh"><button class="btn primary">Refresh Daily Threat Summary</button></form><% } %>
+  <% if (trend.length) { const max = Math.max(...trend.map(row => row.total), 1); %>
+  <section><h2>Daily event volume</h2>
+    <div class="day-bars"><% trend.forEach(point => { %><div><meter min="0" max="<%= max %>" value="<%= point.total %>" title="<%= fmtDay(point.attack_day) %> · <%= num(point.total) %>" aria-label="<%= fmtDay(point.attack_day) %>"><%= point.total %></meter><span><%= fmtDay(point.attack_day).slice(5) %></span></div><% }); %></div>
+    <details><summary>Daily totals</summary><%- include('partials/data-table', { rows: trend, tableLabel: 'Daily event totals' }) %></details>
+  </section><% } %>
+<% } %>
+<% if (pager) { %><%- include('partials/pager', { pager, base, filters: { tab, site, invalid } }) %><% } %>
+<%- include('partials/footer') %>

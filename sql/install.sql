@@ -2,8 +2,10 @@
 -- ThreatVault full install
 -- Run from the sql folder:
 --   cd threatvault\sql
---   sqlplus system/<your_system_password>@localhost:1521/XEPDB1 @install.sql
+--   sqlplus -L system@localhost:1521/FREEPDB1 @install.sql
 -- ============================================================
+WHENEVER OSERROR EXIT FAILURE ROLLBACK
+WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
 SET ECHO OFF
 SET VERIFY OFF
 SET FEEDBACK ON

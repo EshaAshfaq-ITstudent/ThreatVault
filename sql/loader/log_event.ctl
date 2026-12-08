@@ -1,12 +1,8 @@
--- ============================================================
--- SQL*Loader control file (Labs 3 and 4: data extraction and loading)
--- Loads one site CSV into that site's LOG_EVENT table.
--- Used by scripts\load_logs.bat, for example:
---   sqlldr userid=tv_khi/tvpass123@localhost:1521/XEPDB1 control=sql\loader\log_event.ctl data=data\logs_KHI.csv
--- ============================================================
+-- Loads a validated Security Events CSV into the selected regional table.
+-- Use the Data Ingestion workspace or scripts\load_logs.bat.
 OPTIONS (SKIP=1, ROWS=5000, ERRORS=100)
 LOAD DATA
-CHARACTERSET UTF8
+CHARACTERSET AL32UTF8
 APPEND
 INTO TABLE log_event
 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"'

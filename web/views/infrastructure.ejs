@@ -1,0 +1,44 @@
+﻿<%- include('partials/header') %>
+<header class="page-head"><div><h1>Infrastructure</h1><p class="subtle">Logical distribution across schemas in one Oracle PDB.</p></div></header>
+<section class="topology" aria-label="ThreatVault database topology">
+  <svg class="topology-lines" viewBox="0 0 900 240" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M450 64V121H150V173 M450 121V173 M450 121H750V173" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <circle cx="450" cy="121" r="4" fill="#C6382D"/>
+  </svg>
+  <% nodes.forEach(node => { %>
+    <button class="topology-node node-<%= node.code.toLowerCase() %>" data-dialog-open="node-<%= node.code %>" type="button">
+      <svg viewBox="0 0 40 42" width="36" height="36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="20" cy="9" rx="15" ry="6"/><path d="M5 9v24c0 8 30 8 30 0V9M5 20c0 8 30 8 30 0"/></svg>
+      <span><strong><%= human(node.schema) %></strong><small><i class="state-dot <%= node.stats ? 'online' : 'offline' %>"></i><%= node.stats ? num(node.stats.records) + (node.link ? ' events' : ' incidents') : 'Unavailable' %></small></span>
+    </button>
+    <dialog class="tech-drawer" id="node-<%= node.code %>" aria-label="<%= human(node.schema) %> inspection">
+      <div class="section-heading"><h2><%= human(node.schema) %></h2><form method="dialog"><button class="btn small">Close</button></form></div>
+      <dl class="facts inspection-facts">
+        <dt>Schema</dt><dd><code><%= node.schema %></code></dd>
+        <dt>Database link</dt><dd><%= node.link || 'Local connection' %></dd>
+        <dt>Connection</dt><dd><%= node.stats ? 'Reachable' : node.error %></dd>
+        <% if (node.stats) { %>
+          <dt><%= node.link ? 'Events' : 'Incidents' %></dt><dd><%= num(node.stats.records) %></dd>
+          <dt>Tables</dt><dd><%= num(node.stats.tables) %></dd>
+          <% if (node.link) { %><dt>Event partitions</dt><dd><%= num(node.stats.partitions) %></dd><% } %>
+        <% } %>
+        <% if (node.replica && !node.replica.error) { %><dt>Rule differences</dt><dd><%= node.replica.rule_delta %></dd><dt>Blocklist differences</dt><dd><%= node.replica.block_delta %></dd><% } %>
+      </dl>
+      <p><a class="btn" href="/database/explorer?site=<%= node.code %>">Inspect schema</a></p>
+    </dialog>
+  <% }); %>
+</section>
+<section>
+  <div class="section-heading"><h2>Regional replication</h2><% if (user.role === 'ADMIN') { %><form method="post" action="/admin/sync"><button class="btn small">Synchronize rules</button></form><% } %></div>
+  <div class="data-table" role="region" aria-label="Replication status" tabindex="0"><table>
+    <thead><tr><th>Site</th><th>Detection rules</th><th>Blocklist</th><th>Last rule synchronization</th></tr></thead>
+    <tbody><% nodes.filter(node => node.link).forEach(node => { %><tr>
+      <td><%= human(node.code) %></td>
+      <% if (node.replica && !node.replica.error) { %>
+        <td><%= node.replica.rule_delta ? num(node.replica.rule_delta) + ' differences' : 'In sync' %></td>
+        <td><%= node.replica.block_delta ? num(node.replica.block_delta) + ' differences' : 'In sync' %></td>
+        <td><time><%= displayTime(node.replica.last_sync) %></time></td>
+      <% } else { %><td colspan="3"><%= node.replica?.error || node.error %></td><% } %>
+    </tr><% }); %></tbody>
+  </table></div>
+</section>
+<%- include('partials/footer') %>
