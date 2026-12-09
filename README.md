@@ -64,7 +64,7 @@ SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS pdb FROM dual;
 EXIT
 ```
 
-The result should be `FREEPDB1`. `FREE` is the root service. Use the PDB service for ThreatVault. [Oracle connection guide](https://docs.oracle.com/en/database/oracle/oracle-database/26/xeinw/connecting-oracle-database-xe.html)
+On the reference installation the result is `FREEPDB1`. Use your own PDB service in the commands throughout this guide. `FREE` is the root service on the reference installation. [Oracle connection guide](https://docs.oracle.com/en/database/oracle/oracle-database/26/xeinw/connecting-oracle-database-xe.html)
 
 ## 2. Clone, install dependencies, and configure the app
 
@@ -78,23 +78,28 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-Copy the example only when `.env` is absent. The included `.env.example` has no passwords. Use these values in your private `.env`:
+Copy the example only when `.env` is absent. Replace its connection placeholder with your Oracle host, listener port, and PDB service name. Check the Oracle release using `npm.cmd run check` after configuration. ThreatVault was verified on Oracle AI Database 26ai Free. If your installation differs, run the read-only connection check and verify the Oracle features you plan to demonstrate against that release.
 
 | Variable | Value |
 | --- | --- |
 | `DB_USER` | `tv_central` |
 | `DB_PASSWORD` | Your central schema password. For a fresh install, choose it now and use the same value at the “four new ThreatVault schemas” prompt later. |
-| `DB_CONNECT` | `localhost:1521/FREEPDB1` |
+| `DB_CONNECT` | Your `host:port/PDB_SERVICE`, for example `localhost:1521/FREEPDB1` on the reference installation. |
 | `SITE_PASSWORD` | The shared regional schema password. In a fresh install it matches `DB_PASSWORD`. |
 | `SITE_PASSWORD_KHI`, `SITE_PASSWORD_LHR`, `SITE_PASSWORD_ISB` | Optional overrides if your existing regional schema passwords differ. |
 | `PORT` | `3000`, unless that port is occupied. |
 | `SESSION_SECRET` | A unique random value for this local installation. Run the command below and paste its output. |
+| `COOKIE_SECURE` | Optional. Use `true` when the deployment serves HTTPS and Express recognizes the request as secure. Leave unset for the local HTTP lab. |
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
 The Oracle `SYSTEM` password is for provisioning only. Keep it out of `.env`, the repository, screenshots, and shell command arguments. For a fresh install, use long Oracle-compatible passwords that start with a letter and contain letters and digits. This format works with the installer's SQL*Plus substitutions. Keep the app passwords separate from the Oracle passwords.
+
+Set the installed Oracle Home's `bin` on your Windows `Path` for the SQL*Plus, SQL*Loader and Data Pump tools. Choose a server-side directory for CSVs and dump files. For an existing database, read its current `TV_DIR` mapping before copying any files. For a fresh installation, copy [the SQL*Plus template](sql/config.sql.example) to `sql/config.sql`, replace the connection and directory placeholders, and enter credentials at the hidden SQL*Plus prompts. The web app uses `.env`.
+
+If you use the legacy batch helpers, copy [the batch template](scripts/config.bat.example) to `scripts/config.bat` only if that local file is absent. Fill in your PDB service and the credentials required by the helper. The current workflows described here work without a local `SETUP.bat`.
 
 ## 3. Choose one database setup path
 
@@ -185,7 +190,19 @@ npm.cmd run check
 
 The generator writes `data/logs_KHI.csv`, `data/logs_LHR.csv`, and `data/logs_ISB.csv`. Its defaults target 14 days and 33,000 records per site. It writes to those fixed filenames, so keep any local files you need before generating a new set. `scripts\load_logs.bat` runs the same SQL*Loader workflow as `npm.cmd run load`. Run just one of those commands for a given dataset. To load only one regional file, use `node tools/load-logs.js KHI` (or `LHR` or `ISB`).
 
-The loader validates and stages the CSV, checks for duplicates and overlaps with existing events, then calls SQL*Loader with [the control file](sql/loader/log_event.ctl). Job logs and rejected records are local under `data/operations/`. A failed or partial load stops the batch. Check the before-and-after counts and rejected records before preparing a corrected file. An interrupted run can leave a lock and requires reconciliation before retrying. Analysts can view event logs; administrators can use **Database Operations → Data Ingestion** to generate, upload, validate, load, and inspect jobs.
+The loader validates and stages the CSV, checks for overlaps with existing events, then calls SQL*Loader with [the control file](sql/loader/log_event.ctl). Job logs and rejected records are local under `data/operations/`. A failed or partial load stops the batch. Analysts can view event logs and external previews. Administrators can generate, upload, validate, load, and inspect jobs under **Database Operations → Data Ingestion**.
+
+### Recover an interrupted ingestion
+
+Stop the app and confirm that every SQL*Loader process for the affected site has finished, including any process left after the app exited. From the repository root, substitute the affected manifest directory name for `<job-id>`.
+
+```powershell
+npm.cmd run ingestion:reconcile -- <job-id> --confirm-loaders-stopped
+```
+
+The check compares complete staged rows with Oracle and records the match count in Ingestion History. A job with zero matches and no recorded successful load becomes **Validated**. Restart the app or normal loader and retry through the usual entry point, which checks for overlap again. A job with matches or a recorded successful load becomes **Reconciled: review required**. Review the original CSV, loader log, rejects and matching database rows before staging a separate, verified remainder. The match count identifies staged rows present in Oracle, which may include repeated telemetry or rows loaded by another operation.
+
+If reconciliation fails, the site lock stays in place. Correct the reported problem and try again with the loaders stopped. If the reconciliation command itself was interrupted, verify that it and all loaders are stopped before removing only that site's `.lock.recovery` marker under `data/operations/ingestion`. Keep the site's ordinary `.lock` for the reconciliation command to release.
 
 ### Refresh the summary and detect incidents
 
@@ -200,22 +217,60 @@ npm.cmd run check
 
 Detection can create incident records. The event charts use the materialized snapshot, so they may lag the regional tables until a refresh.
 
-### Optional Karachi external table preview
+### Regional external table previews
 
-Use this only when `TV_KHI.LOG_EVENT_EXT` is absent. [The external table setup script](sql/extras/13_external_table.sql) drops and recreates the **external table definition** if it already exists. It reads a CSV and does not load it into `LOG_EVENT`. If the object already exists, query it in place or use **Data Ingestion → External Table → Karachi**.
+On an existing database, use the repository's current `.env` connection and regional credentials. From the repository root on the Oracle host, confirm the `TV_DIR` mapping with the query in the existing database setup section. The required files are `logs_KHI.csv`, `logs_LHR.csv`, and `logs_ISB.csv`. Each uses the Security Events CSV header, UTF-8 without a BOM, LF record delimiters, comma-separated fields, optional double quotes, and timestamps in `YYYY-MM-DD HH24:MI:SS` format.
 
-1. Connect to SQL*Plus as `tv_khi` and check `SELECT table_name FROM user_external_tables WHERE table_name = 'LOG_EVENT_EXT';`. Exit SQL*Plus.
-2. Verify that `C:\threatvault_dump\logs_KHI.csv` is unused and that the configured `TV_DIR` points to that folder. Copy the generated Karachi CSV there.
-3. Run the script as `tv_khi`.
+Each regional owner needs `CREATE TABLE` and Oracle `READ` and `WRITE` on `TV_DIR`. The Oracle service account needs filesystem read access to the CSVs and write access for loader diagnostics. The setup command's Windows account also needs filesystem read access. If an Oracle grant is missing, ask the DBA to run the corresponding statement as the directory owner in `FREEPDB1`.
 
-```powershell
-Copy-Item data\logs_KHI.csv 'C:\threatvault_dump\logs_KHI.csv'
-Push-Location sql
-sqlplus -L tv_khi@localhost:1521/FREEPDB1 @extras/13_external_table.sql
-Pop-Location
+```sql
+GRANT READ, WRITE ON DIRECTORY TV_DIR TO TV_KHI;
+GRANT READ, WRITE ON DIRECTORY TV_DIR TO TV_LHR;
+GRANT READ, WRITE ON DIRECTORY TV_DIR TO TV_ISB;
 ```
 
-At the prompt, `SELECT COUNT(*) FROM log_event_ext;` should match the readable CSV records. Enter `EXIT` when done. The file needs one header row, comma-separated fields, optional double quotes, and **LF** line endings. Oracle is configured with `RECORDS DELIMITED BY 0x'0A'`. Use the generator's file or an editor with an explicit LF setting. Leave the optional `INSERT` printed by the script alone when the same data has been loaded with SQL*Loader.
+If the intended CSVs are in `data\`, the following copies only missing files and checks every destination against its source. Set the path to the one returned by Oracle. If hashes differ, inspect both files and confirm which dataset should be queried before proceeding.
+
+```powershell
+$tvDir = 'C:\threatvault_dump'
+foreach ($tvSite in 'KHI', 'LHR', 'ISB') {
+    $tvName = "logs_$tvSite.csv"
+    $tvSource = (Resolve-Path -LiteralPath (Join-Path data $tvName) -ErrorAction Stop).Path
+    $tvTarget = Join-Path $tvDir $tvName
+    if (-not (Test-Path -LiteralPath $tvTarget)) { [IO.File]::Copy($tvSource, $tvTarget, $false) }
+    if ((Get-FileHash -LiteralPath $tvSource).Hash -ne (Get-FileHash -LiteralPath $tvTarget).Hash) {
+        throw "Review differing CSV files for $tvSite"
+    }
+}
+npm.cmd run external:setup
+npm.cmd run external:setup -- --verify
+```
+
+The setup preflights all selected CSVs before creating missing external tables. It verifies existing tables in place and reports mismatches. For a subset, run `npm.cmd run external:setup -- LHR ISB`. The [regional SQL definition](sql/extras/13_external_table.sql) uses `ORACLE_LOADER`, `RECORDS DELIMITED BY 0x'0A'`, and `SKIP 1`. It exposes the timestamp as `VARCHAR2(19)`, matching the CSV and the existing Karachi table. Use `TO_DATE(event_time, 'FXYYYY-MM-DD HH24:MI:SS')` in queries that require an Oracle date. External table setup and preview leave live `LOG_EVENT` rows alone.
+
+For manual verification, connect with `sqlplus -L tv_khi@localhost:1521/FREEPDB1`, then repeat with `tv_lhr` and `tv_isb`. Enter each existing password at the prompt.
+
+```sql
+SELECT table_name, type_name, default_directory_name
+FROM user_external_tables WHERE table_name = 'LOG_EVENT_EXT';
+SELECT location, directory_name FROM user_external_locations WHERE table_name = 'LOG_EVENT_EXT';
+SELECT directory_path FROM all_directories WHERE directory_name = 'TV_DIR';
+SELECT grantee, privilege FROM all_tab_privs WHERE table_name = 'TV_DIR' AND type = 'DIRECTORY';
+SELECT DBMS_METADATA.GET_DDL('TABLE', 'LOG_EVENT_EXT') FROM dual;
+SELECT COUNT(*) FROM log_event_ext;
+SELECT site_code, event_time, src_ip, event_type FROM log_event_ext
+ORDER BY event_time DESC FETCH FIRST 5 ROWS ONLY;
+SELECT object_name, object_type FROM user_objects WHERE status = 'INVALID';
+```
+
+As `tv_central`, repeat the invalid-object query and run the live counts before and after setup.
+
+```sql
+SELECT COUNT(*) FROM all_log_events;
+SELECT COUNT(*) FROM incidents;
+```
+
+On December 9, 2026, each site returned 33,000 Oracle records and matched its CSV across all ten columns. Karachi's existing table was retained. Lahore and Islamabad were created, and a second setup run verified all three in place. The four schemas had zero invalid objects. Live counts were 198,000 events and 120 incidents before and after. The web preview passed HTTP checks for pages 1 and 2 at every site using administrator and analyst sessions. For screenshots, use **Data Ingestion → External Table**, select each region, and capture its count, source and preview. Capture the **View SQL** drawer separately.
 
 ## 5. Start and sign in
 
@@ -232,11 +287,16 @@ Open **http://localhost:3000**. Use `Ctrl+C` in the terminal to stop the app. Fo
 
 Application logins are distinct from Oracle database logins. Use the fresh passwords above only for a fresh installation. Existing databases retain their current user accounts. Keep this lab behind your local firewall.
 
+- **Administrator:** Start at Administrator Overview for link health, database status, ingestion, backups and audit activity. Use **Audit & Access → Users & Permissions → Reset an analyst password** to enter and confirm a private analyst password locally.
+- **Analyst:** Start at Analyst Overview for your active cases, unassigned queue, resolved cases and recent threats. You can claim an unassigned incident and work on unassigned incidents or cases assigned to you. Use **Database Operations → Data Ingestion → External Table** for read-only CSV previews.
+
+Sign out from the profile menu. Forms use a session-bound CSRF token and sessions use HttpOnly, SameSite=Lax cookies. Keep `.env`, `sql/config.sql` and `scripts/config.bat` private. Share the example templates and fill in credentials locally.
+
 ### Navigation guide
 
 | Workspace | Where to look |
 | --- | --- |
-| **Overview** | Monitored events within the selected time window, current incident counts and severity, reachable regional links, recent incidents. |
+| **Overview** | Role-specific dashboard. Administrator metrics cover live data and database operations. Analyst metrics cover queues, investigation activity and threats. Windowed event counts link to the corresponding date range. |
 | **Security Operations** | **Incidents** for filtering, assignment, notes, evidence, risk, resolution, and the controlled rollback test. **Event Logs** for paged events, country flags, and detail drawers. **Threat Intelligence** for the recorded-country map and rankings. **Blocklist** for entries and regional verification. |
 | **Database Operations** | **Infrastructure** for the topology and replication status. **Database Explorer** for metadata, definitions, and authorized previews. **Data Ingestion** for CSV and detection workflows. **Performance** for partitions, predefined execution plans, summary refresh, and object health. Administrators also have **Backup & Recovery**. |
 | **Reports** | Set-operation and grouped summaries, object-method reports, filters, SQL drawers, and CSV export. Shared failed-login IPs indicate correlation across sites. |
@@ -244,6 +304,8 @@ Application logins are distinct from Oracle database logins. Use the fresh passw
 | **Settings** | Local account name and role. |
 
 Administrators can also run detection, update and synchronize rules, refresh summaries, manage application users, remove blocklist entries, and operate ingestion and backups. The database blocklist records and replicates entries; it does not configure a real firewall. Government or organizational attribution cannot be inferred from the synthetic dataset.
+
+Final QA passed 43 of 44 documented cases. The follow-up verified positive detection and three-site rule synchronization on disposable Oracle objects, regional audit rollback, interrupted ingestion recovery, both roles’ Edge interactions, and all nine filtered CSV exports. The application has no account-disable workflow. Live counts stayed at 198,000 events and 120 incidents. [Final QA report](docs/FINAL_TEST_REPORT.md) · [Functionality and defense guide](docs/FUNCTIONALITY_GUIDE.md)
 
 ## 6. Safe backup and restore tests
 
@@ -265,7 +327,7 @@ Use `scripts\export_logs.bat` to back up all three regions, stopping if a backup
 | `ORA-00942` | Check the service, connected schema, and object name. The central incident table is `INCIDENTS`. Direct reads from a regional user to `TV_CENTRAL.INCIDENTS` are intentionally denied; the central schema uses configured links to reach regional data. Check regional synonyms and links if central event queries fail. |
 | `ORA-12541`, `ORA-12514`, or an app connection refusal | Check the matching Oracle database service and listener, TCP port 1521, registration of `FREEPDB1`, and `DB_CONNECT`. `Test-NetConnection` checks the port only; SQL*Plus confirms that the service accepts a login. |
 | `sqlldr` unrecognized, or Oracle tools from the wrong Home | Verify `Get-Command sqlldr -All` and reopen PowerShell after updating Path. The Node loader command also calls SQL*Loader. |
-| `ORA-29913`, `KUP-04040`, or zero external records | Check `TV_DIR`, the server-side filename `logs_KHI.csv`, Oracle service account folder permissions, and LF endings. Review the external table log locally. The supplied external table setup is for Karachi. |
+| `ORA-29913`, `KUP-04040`, or zero external records | Check `TV_DIR`, the selected region's server-side CSV, Oracle service account folder permissions, and LF endings. Review the external table log locally. |
 | Backup history is inaccessible | Verify both Oracle directory grants and Windows file access for Oracle and the application account. The app lists dump files on the local filesystem. |
 | No chart updates or incidents after a successful load | Refresh the Daily Threat Summary and run detection over a window covering the event dates. Check for job errors and rejected CSV rows first. |
 | Port 3000 is in use or `npm.ps1` is blocked | Choose another `PORT` in `.env` if required and open the matching URL. Use `npm.cmd` in PowerShell. |
@@ -280,7 +342,7 @@ node --check web/server.js
 npm.cmd run check
 ```
 
-In the running app, confirm login, paginated Event Logs, Database Explorer columns, and **Performance → Execution Plans** using a day with events. In Reports, compare the cross-site correlation count with a separate SQL grouping by source IP. For a write-safe investigation demonstration, open an active incident and use **Technical Details → Run controlled rollback test**. The administrator's evidence audit test performs a no-op update and rolls it back; Oracle Unified Audit can retain an independent policy event.
+In the running app, confirm login, paginated Event Logs, Database Explorer columns, and **Performance → Execution Plans** using a day with events. In Reports, compare the cross-site correlation count with a separate SQL grouping by source IP. For an investigation demonstration, use a designated fixture under **Technical Details → Run controlled rollback test**. The administrator evidence audit action creates a temporary event, updates and deletes it inside one Oracle transaction, then rolls back the fixture and its trigger records. Oracle Unified Audit can retain independent policy evidence.
 
 Previously verified on Windows and Oracle AI Database 26ai Free:
 
@@ -291,7 +353,7 @@ Previously verified on Windows and Oracle AI Database 26ai Free:
 - A Karachi Data Pump test restored 66,000 rows into a separate table. A two-way row comparison found no missing or extra rows, with nine enabled constraints and three valid indexes.
 - Edge rendered event icons, country flags, and the country map.
 
-The counts are historical measurements. A clean-machine installation of this sharing revision remains to be rehearsed. Normal incident assignment, notes, and resolution writes were not replayed on existing records during the last regression check. Lahore and Islamabad have no preconfigured external preview. Exact 1366×768 and 1920×1080 browser layouts remain unverified. Session and job tracking are designed for this single-instance local lab.
+The counts are historical measurements. A clean-machine installation of this sharing revision remains to be rehearsed. Normal incident assignment, notes, and resolution writes were not replayed on existing records during the last regression check. Exact 1366×768 and 1920×1080 browser layouts remain unverified. Session and job tracking are designed for this single-instance local lab.
 
 ## 9. Project structure
 
@@ -311,4 +373,4 @@ threatvault/
   package-lock.json
 ```
 
-See [Academic Report Guide](docs/REPORT_GUIDE.md) for concept mappings, verified results, and suggested screenshots. Commit source files and the configuration **templates** only. Keep `.env`, `sql/config.sql`, `scripts/config.bat`, legacy `SETUP.bat`, datasets, operation history, and Oracle dumps local. If a secret was previously tracked or shared, discuss rotation with the repository owner before publishing.
+Commit source files and the configuration templates only. The private copies of `sql/config.sql`, `scripts/config.bat` and `SETUP.bat` are ignored. Keep local datasets, operation history, private screenshots, Oracle network configuration, wallets and dumps out of Git. Older commits may still contain credentials. Rotate affected credentials and review the history that will be published before pushing an existing branch. [Academic Report Guide](docs/REPORT_GUIDE.md)

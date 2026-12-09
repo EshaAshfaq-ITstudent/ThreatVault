@@ -64,7 +64,8 @@ if (upload) upload.addEventListener('submit', async event => {
   status.textContent = 'Validating CSV…';
   try {
     const response = await fetch(upload.action + '?' + new URLSearchParams({ site: upload.elements.site.value }), {
-      method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: upload.elements.csv.files[0],
+      method: 'POST', headers: { 'Content-Type': 'text/csv', 'X-CSRF-Token': upload.elements._csrf.value },
+      body: upload.elements.csv.files[0],
     });
     if (response.status === 413) throw new Error('Upload a CSV file up to 12 MiB.');
     const result = await response.json();

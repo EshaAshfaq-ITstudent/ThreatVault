@@ -87,20 +87,28 @@ router.get('/audit', wrap(async (req, res) => {
 
 async function testEvidence(site, user) {
   return atSite(site, user, async conn => {
-    const [{ event_id: eventId }] = await rows(conn, 'SELECT MIN(event_id) AS event_id FROM log_event');
-    if (eventId == null) throw new Error('No regional event is available for the audit test.');
-    const binds = { event_id: eventId };
-    await conn.execute('SELECT event_id FROM log_event WHERE event_id = :event_id FOR UPDATE WAIT 3', binds);
-    const audit = "SELECT COUNT(*) AS total FROM log_change_audit WHERE event_id = :event_id AND change_type = 'UPDATE'";
-    const [{ total: before }] = await rows(conn, audit, binds);
-    let touched, logged;
+    const [sample] = await rows(conn,
+      'SELECT event_time, asset_id FROM log_event ORDER BY event_time DESC FETCH FIRST 1 ROW ONLY');
+    if (!sample) throw new Error('No existing event partition is available for the audit test.');
+    let eventId, before, changes, touched, removed;
+    const audit = 'SELECT change_type FROM log_change_audit WHERE event_id = :event_id ORDER BY audit_id';
     try {
-      const result = await conn.execute('UPDATE log_event SET detail = detail WHERE event_id = :event_id', binds);
-      touched = result.rowsAffected;
-      [{ total: logged }] = await rows(conn, audit, binds);
+      const result = await conn.execute(`INSERT INTO log_event (site_code, event_time, asset_id, src_ip, event_type, detail)
+        VALUES (:site, :event_time, :asset_id, '192.0.2.77', 'LOGIN_FAIL', 'Controlled evidence test')
+        RETURNING event_id INTO :event_id`, { site, ...sample,
+        event_id: { dir: db.oracledb.BIND_OUT, type: db.oracledb.NUMBER } });
+      eventId = result.outBinds.event_id[0];
+      const binds = { event_id: eventId };
+      before = (await rows(conn, audit, binds)).length;
+      touched = (await conn.execute("UPDATE log_event SET detail = 'Controlled UPDATE' WHERE event_id = :event_id", binds)).rowsAffected;
+      removed = (await conn.execute('DELETE FROM log_event WHERE event_id = :event_id', binds)).rowsAffected;
+      changes = (await rows(conn, audit, binds)).map(row => row.change_type);
     } finally { await conn.rollback(); }
-    const [{ total: after }] = await rows(conn, audit, binds);
-    return { site, eventId, before, logged, after, passed: touched === 1 && logged === before + 1 && after === before };
+    const binds = { event_id: eventId };
+    const after = (await rows(conn, audit, binds)).length;
+    const remaining = await rows(conn, 'SELECT event_id FROM log_event WHERE event_id = :event_id', binds);
+    return { site, eventId, before, changes, after, passed: touched === 1 && removed === 1 &&
+      before === 0 && changes.join(',') === 'UPDATE,DELETE' && after === 0 && remaining.length === 0 };
   });
 }
 router.post('/audit/evidence-test', requireAdmin, wrap(async (req, res) => {
@@ -109,7 +117,7 @@ router.post('/audit/evidence-test', requireAdmin, wrap(async (req, res) => {
   try {
     const result = await testEvidence(site, req.session.user.username);
     req.session.auditTest = result;
-    flash(req, result.passed ? 'ok' : 'error', result.passed ? 'Trigger record observed and rolled back.' : 'Audit test requires review.');
+    flash(req, result.passed ? 'ok' : 'error', result.passed ? 'Update and delete evidence observed and rolled back.' : 'Audit test requires review.');
   } catch (error) { flash(req, 'error', db.cleanError(error)); }
   res.redirect('/audit?tab=evidence&test=latest');
 }));

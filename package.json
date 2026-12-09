@@ -8,7 +8,9 @@
     "dev": "node --watch web/server.js",
     "generate": "node tools/generate-logs.js",
     "load": "node tools/load-logs.js",
-    "check": "node tools/check-connection.js"
+    "check": "node tools/check-connection.js",
+    "external:setup": "node tools/external-tables.js",
+    "ingestion:reconcile": "node tools/reconcile-ingestion.js"
   },
   "keywords": [
     "oracle",

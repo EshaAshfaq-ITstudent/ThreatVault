@@ -3,7 +3,7 @@
 // Start: npm start   then open http://localhost:3000
 // ============================================================
 const path = require('path');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, timingSafeEqual } = require('node:crypto');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const express = require('express');
@@ -39,8 +39,20 @@ app.use(session({
   secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
-  cookie: { maxAge: 8 * 60 * 60 * 1000, sameSite: 'lax' },
+  cookie: { maxAge: 8 * 60 * 60 * 1000, sameSite: 'lax', httpOnly: true,
+    secure: process.env.COOKIE_SECURE === 'true' },
 }));
+
+app.use((req, res, next) => {
+  if (req.method === 'POST') {
+    const submitted = req.get('X-CSRF-Token') || req.body?._csrf;
+    const expected = req.session.csrfToken;
+    if (!expected || typeof submitted !== 'string' || !/^[a-f0-9]{64}$/.test(submitted) ||
+        !timingSafeEqual(Buffer.from(submitted), Buffer.from(expected))) return res.sendStatus(403);
+  }
+  res.locals.csrfToken = req.session.csrfToken ||= randomBytes(32).toString('hex');
+  next();
+});
 
 // Values every page can use
 const pad = (n) => String(n).padStart(2, '0');

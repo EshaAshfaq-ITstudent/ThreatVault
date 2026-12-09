@@ -1,4 +1,4 @@
-﻿<%- include('partials/header') %>
+<%- include('partials/header') %>
 <% const base = '/incidents/' + inc.incident_id; %>
 <header class="page-head">
   <div><a class="back" href="/incidents">Back to incidents</a><h1><%- include('partials/threat', { value: inc.type_name }) %></h1><p class="subtle"><span class="mono"><%= inc.ticket_no %></span> · <%= human(inc.site_code) %></p></div>
@@ -19,16 +19,16 @@
         </dd>
       </dl>
     </div>
-    <% if (inc.status !== 'CLOSED') { %><div>
+    <% if (canUpdate) { %><div>
       <h2>Investigation actions</h2>
-      <% if (analysts.length) { %><form class="operation-form" method="post" action="<%= base %>/assign">
+      <% if (analysts.length) { %><form class="operation-form" method="post" action="<%= base %>/assign"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Assigned analyst<select name="analyst_id" required><option value="">Select analyst</option>
           <% analysts.forEach(analyst => { %><option value="<%= analyst.analyst_id %>" <%= inc.analyst_id === analyst.analyst_id ? 'selected' : '' %>><%= analyst.full_name %></option><% }); %>
         </select></label><button class="btn">Assign</button>
       </form><% } %>
-      <form method="post" action="<%= base %>/note"><label>Investigation note<textarea name="text" rows="2" maxlength="400" required></textarea></label><button class="btn">Save note</button></form>
+      <form method="post" action="<%= base %>/note"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><label>Investigation note<textarea name="text" rows="2" maxlength="400" required></textarea></label><button class="btn">Save note</button></form>
       <details class="resolution"><summary>Resolve incident</summary>
-        <form method="post" action="<%= base %>/close"><label>Resolution<textarea name="text" rows="2" maxlength="400" required>Investigated and resolved.</textarea></label>
+        <form method="post" action="<%= base %>/close"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><label>Resolution<textarea name="text" rows="2" maxlength="400" required>Investigated and resolved.</textarea></label>
         <% if (inc.blocked !== 'Y') { %><label class="check"><input type="checkbox" name="block" value="Y"> Add source IP to the regional database blocklist</label><% } %>
         <button class="btn primary">Close incident</button></form>
       </details>
@@ -52,8 +52,8 @@
   <div class="section-heading"><h2>Oracle incident record</h2>
   <%- include('partials/sql-drawer', { sql: 'BEGIN pkg_soc.close_incident(:id, :a, :t, :b, :s); END;', purpose: 'Procedure called when an analyst resolves an incident or runs the rollback test.', failed: false, rowCount: 0, definitionOnly: true }) %></div>
   <dl class="facts"><dt>INCIDENT_ID</dt><dd><%= inc.incident_id %></dd><dt>ASSET_ID</dt><dd><%= inc.asset_id %></dd><dt>Detection rule</dt><dd><%= inc.rule_name %></dd><dt>Threshold</dt><dd><%= inc.threshold %></dd></dl>
-  <% if (inc.status !== 'CLOSED') { %>
-    <form class="operation-form" method="post" action="<%= base %>/rollback">
+  <% if (canUpdate) { %>
+    <form class="operation-form" method="post" action="<%= base %>/rollback"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button class="btn">Run controlled rollback test</button>
     </form>
   <% } %>

@@ -1,10 +1,11 @@
 const path = require('node:path');
 const express = require('express');
 const db = require('../db');
-const { REGIONS, atSite, rows } = require('../sites');
+const { REGIONS } = require('../sites');
 const { text, choice, pageInfo } = require('../query');
 const { wrap, requireAdmin, flash } = require('./middleware');
 const ingestion = require('../services/ingestion');
+const externalTables = require('../services/external-tables');
 const backups = require('../services/backups');
 const jobs = require('../services/jobs');
 
@@ -14,12 +15,14 @@ const tabs = { generate: 'Generate Logs', validate: 'Upload & Validate', load: '
 const base = '/database/ingestion';
 
 router.get(base, wrap(async (req, res) => {
-  const tab = choice(req.query.tab, Object.keys(tabs), 'history');
   const user = req.session.user.username;
   const admin = req.session.user.role === 'ADMIN';
+  const availableTabs = admin ? tabs : { external: tabs.external, detection: tabs.detection };
+  if (!admin && Object.hasOwn(tabs, req.query.tab) && !Object.hasOwn(availableTabs, req.query.tab)) return res.sendStatus(403);
+  const tab = choice(req.query.tab, Object.keys(availableTabs), admin ? 'history' : 'external');
   const site = choice(req.query.site, REGIONS, 'KHI');
-  const model = { title: 'Data Ingestion', base, tabs, tab, site, regions: REGIONS, admin,
-    jobs: [], pager: null, selected: null, preview: [], rules: [], externalError: null };
+  const model = { title: 'Data Ingestion', base, tabs: availableTabs, tab, site, regions: REGIONS, admin,
+    jobs: [], pager: null, selected: null, preview: [], rules: [], external: null };
   if (['load', 'history', 'validate'].includes(tab) && admin) {
     const all = await jobs.history('ingestion');
     const list = tab === 'load' ? all.filter(job => job.status === 'Validated') : all;
@@ -33,19 +36,7 @@ router.get(base, wrap(async (req, res) => {
           ({ site_code, event_time, asset_id, src_ip, src_country, dst_port, event_type, action }));
     }
   }
-  if (tab === 'external') {
-    try {
-      await atSite(site, user, async conn => {
-        const [table] = await rows(conn, "SELECT table_name FROM user_external_tables WHERE table_name = 'LOG_EVENT_EXT'");
-        if (!table) { model.externalError = 'No Security Events external table is configured at this site.'; return; }
-        const [{ total }] = await rows(conn, 'SELECT COUNT(*) AS total FROM log_event_ext');
-        model.pager = pageInfo(req.query, total);
-        model.preview = await rows(conn, `SELECT site_code, event_time, src_ip, src_country, dst_port, event_type, action
-          FROM log_event_ext ORDER BY event_time DESC, src_ip, event_type OFFSET :page_offset ROWS FETCH NEXT :page_size ROWS ONLY`,
-        { page_offset: model.pager.offset, page_size: model.pager.size });
-      });
-    } catch (error) { model.externalError = db.cleanError(error); }
-  }
+  if (tab === 'external') model.external = await externalTables.preview(site, user, req.query);
   if (tab === 'detection') model.rules = await db.query('SELECT * FROM detection_rule ORDER BY rule_id', {}, user);
   res.render('database-ingestion', model);
 }));

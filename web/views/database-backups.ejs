@@ -2,12 +2,12 @@
 <header class="page-head"><div><h1>Backup &amp; Recovery</h1><p class="subtle">Oracle Data Pump backups and isolated restore verification.</p></div></header>
 <%- include('partials/tabs', { base, tabs: { backups: 'Backups', restores: 'Restore Tests' }, selected: tab, tabLabel: 'Backup workflows', tabContext: {} }) %>
 <% if (tab === 'backups') { %>
-  <form class="operation-form" method="post" action="<%= base %>" data-operation-form><label>Site<select name="site"><% regions.forEach(code => { %><option value="<%= code %>"><%= human(code) %></option><% }); %></select></label><button class="btn primary">Create backup</button></form>
+  <form class="operation-form" method="post" action="<%= base %>" data-operation-form><input type="hidden" name="_csrf" value="<%= csrfToken %>"><label>Site<select name="site"><% regions.forEach(code => { %><option value="<%= code %>"><%= human(code) %></option><% }); %></select></label><button class="btn primary">Create backup</button></form>
   <div class="data-table"><table><thead><tr><th>Backup file</th><th>Site</th><th>Size</th><th>Created</th><th>Status</th><th>Operations</th></tr></thead><tbody>
     <% entries.forEach((file, i) => { %><tr>
       <td class="mono"><%= file.filename %></td><td><%= human(file.site) %></td><td><%= typeof file.bytes === 'number' ? num(file.bytes) + ' B' : '—' %></td><td><time><%= displayTime(new Date(file.created)) %></time></td><td><%= file.status %></td>
       <td><div class="row"><%- include('partials/record-drawer', { drawerId: 'dump-' + i, drawerTitle: 'Data Pump backup', buttonLabel: 'Log', facts: { File: file.filename, Status: file.status, 'Backup snapshot rows': file.sourceCount, Log: file.log } }) %>
-        <% if (file.restoreReady) { %><form method="post" action="<%= base %>/restore" data-operation-form><input type="hidden" name="filename" value="<%= file.filename %>"><button class="btn tiny">Run restore test</button></form><% } %></div></td>
+        <% if (file.restoreReady) { %><form method="post" action="<%= base %>/restore" data-operation-form><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="filename" value="<%= file.filename %>"><button class="btn tiny">Run restore test</button></form><% } %></div></td>
     </tr><% }); %></tbody></table></div>
 <% } else { %>
   <p class="subtle">Restore tests write to uniquely named verification tables in the selected backup’s schema.</p>

@@ -67,19 +67,33 @@ router.post('/admin/rules/:id', wrap(async (req, res) => {
 
 router.post('/admin/tamper', (req, res) => res.sendStatus(410));
 
+router.post('/admin/users/reset-password', wrap(async (req, res) => {
+  const username = text(req.body.username, 30).toLowerCase();
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  if (password.length < 10 || Buffer.byteLength(password) > 72 || password !== req.body.confirm_password) {
+    flash(req, 'error', 'Enter matching passwords with at least 10 characters and at most 72 UTF-8 bytes.');
+    return res.redirect('/audit?tab=users');
+  }
+  const result = await db.run(
+    "UPDATE app_user SET password_hash = :hash WHERE username = :username AND role = 'ANALYST'",
+    { hash: await bcrypt.hash(password, 12), username }, req.session.user.username);
+  flash(req, result.rowsAffected ? 'ok' : 'error', result.rowsAffected ? 'Analyst password updated.' : 'Analyst account not found.');
+  res.redirect('/audit?tab=users');
+}));
+
 router.post('/admin/users', wrap(async (req, res) => {
   const username = text(req.body.username, 64).toLowerCase();
   const password = typeof req.body.password === 'string' ? req.body.password : '';
   const role = choice(req.body.role, ['ADMIN', 'ANALYST']);
   const analyst = req.body.analyst_id ? Number(req.body.analyst_id) : null;
-  if (!/^[a-z0-9_.]{3,30}$/.test(username) || password.length < 6 || Buffer.byteLength(password) > 72 ||
+  if (!/^[a-z0-9_.]{3,30}$/.test(username) || password.length < 10 || Buffer.byteLength(password) > 72 ||
       !role || (analyst !== null && (!Number.isSafeInteger(analyst) || analyst < 1))) {
-    flash(req, 'error', 'Username: 3 to 30 letters or numbers. Password: at least 6 characters.');
+    flash(req, 'error', 'Use a valid username and a password of at least 10 characters and at most 72 UTF-8 bytes.');
     return res.redirect('/audit?tab=users');
   }
   try {
     await db.run(`INSERT INTO app_user (username, password_hash, role, analyst_id) VALUES (:u, :p, :r, :a)`, {
-      u: username, p: bcrypt.hashSync(password, 10), r: role, a: analyst,
+      u: username, p: await bcrypt.hash(password, 12), r: role, a: analyst,
     }, req.session.user.username);
     flash(req, 'ok', `User ${username} created.`);
   } catch (e) { flash(req, 'error', db.cleanError(e)); }

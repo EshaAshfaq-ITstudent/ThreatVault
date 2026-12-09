@@ -22,7 +22,7 @@ router.post('/login', wrap(async (req, res) => {
   } catch {
     return res.render('login', { title: 'Login', error: 'Sign-in is unavailable because the database could not be reached.', username });
   }
-  if (!row || !bcrypt.compareSync(password, row.password_hash)) {
+  if (!row || Buffer.byteLength(password) > 72 || !bcrypt.compareSync(password, row.password_hash)) {
     return res.render('login', { title: 'Login', error: 'Wrong username or password.', username });
   }
   await new Promise((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
@@ -35,8 +35,10 @@ router.post('/login', wrap(async (req, res) => {
   res.redirect('/');
 }));
 
-router.get('/logout', (req, res) => {
-  req.session.destroy(() => res.redirect('/login'));
-});
+router.post('/logout', wrap(async (req, res) => {
+  await new Promise((resolve, reject) => req.session.destroy(error => error ? reject(error) : resolve()));
+  res.clearCookie('connect.sid');
+  res.redirect('/login');
+}));
 
 module.exports = router;

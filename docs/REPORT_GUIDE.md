@@ -50,6 +50,8 @@ The archival example [12_archive_old_logs.sql](../sql/extras/12_archive_old_logs
 | 6 | Incident → Technical Details and Audit & Access → Evidence Auditing | Show the controlled rollback result and before/during/after trigger counts. In a separate figure, show the relevant Unified Audit result if it is visible. |
 | 7 | Backup & Recovery → Restore Tests | Show the dump name, source and restored row counts, verification table, and job status. |
 | 8 | Database Explorer → Methods or Definition | Show inherited or overridden methods and the static function from the type specification. |
+| 9 | Data Ingestion → External Table | Capture Karachi, Lahore and Islamabad with their source filename, Oracle directory, record count and paginated preview. Expand Column definitions on one site and capture View SQL separately. |
+| 10 | Administrator Overview and Analyst Overview | Compare database-operation priorities with personal investigation queues. Include the user role, and label the selected event window. |
 
 Redact credentials, hashes, connection details, personal contact information, and unrelated usernames before sharing screenshots. Use only synthetic or approved project data in figures.
 
@@ -66,4 +68,46 @@ Redact credentials, hashes, connection details, personal contact information, an
 | Application and audit | 47 page checks, five incident detail tabs, 34 local SVG requests, CSV export, role/origin checks, and both the incident rollback and controlled evidence rollback passed. The retired destructive audit route returned HTTP 410. |
 | Browser | Event icons, local flags, the incident queue, and the country map were inspected in Edge. |
 
-These results describe the tested deployment and snapshot. Do not use them as promises about fresh installations. Recheck the local counts before making screenshots or reporting a new experiment. The fresh-machine sharing workflow, exact target desktop sizes, Lahore and Islamabad external tables, and normal incident assignment/note/resolution writes remain outside the last verification pass. Use the README's troubleshooting and limitations sections when documenting what you could reproduce.
+## Regional external table verification
+
+On the Oracle host, keep the existing database and `.env` credentials. Follow the README's [regional setup and safe copy commands](../README.md#regional-external-table-previews). `TV_DIR` must contain `logs_KHI.csv`, `logs_LHR.csv`, and `logs_ISB.csv` with a single header, UTF-8 without a BOM, and LF line endings. The regional schema owners need `CREATE TABLE` and the directory grants `READ` and `WRITE`. The Oracle service account needs filesystem read access and permission to write loader diagnostics.
+
+```powershell
+npm.cmd run external:setup
+npm.cmd run external:setup -- --verify
+```
+
+The [SQL definition](../sql/extras/13_external_table.sql) uses `ORACLE_LOADER`, comma-delimited fields with optional double quotes, and `SKIP 1`. `EVENT_TIME` is a 19-character string in `YYYY-MM-DD HH24:MI:SS` format. For SQL screenshots, connect as each existing regional schema owner and run these queries.
+
+```sql
+SELECT location, directory_name FROM user_external_locations WHERE table_name = 'LOG_EVENT_EXT';
+SELECT DBMS_METADATA.GET_DDL('TABLE', 'LOG_EVENT_EXT') FROM dual;
+SELECT COUNT(*) FROM log_event_ext;
+SELECT site_code, event_time, src_ip, event_type FROM log_event_ext
+ORDER BY event_time DESC FETCH FIRST 5 ROWS ONLY;
+SELECT object_name, object_type FROM user_objects WHERE status = 'INVALID';
+```
+
+| Site | Table on December 9, 2026 | Readable CSV records | Oracle count | Sample and web preview |
+| --- | --- | ---: | ---: | --- |
+| Karachi | Existing table verified | 33,000 | 33,000 | Sample query and HTTP preview pages 1–2 passed |
+| Lahore | Created and verified | 33,000 | 33,000 | Sample query and HTTP preview pages 1–2 passed |
+| Islamabad | Created and verified | 33,000 | 33,000 | Sample query and HTTP preview pages 1–2 passed |
+
+The CSV comparison matched all ten columns and preserved duplicate multiplicities at each site. The repeated setup verified all three tables in place. There were zero invalid objects across the four schemas before and after. Live counts remained 198,000 events and 120 incidents. HTTP checks used signed test sessions with existing database account roles. Both administrator and analyst previews passed. Anonymous preview requests redirected to sign-in, and analyst ingestion POSTs were denied.
+
+## Final QA and defense sequence
+
+Start the app with `npm.cmd start`. Sign in as an administrator to show database and audit health, then sign out and sign in as an analyst to show personal investigation queues. Use the local **Users & Permissions** reset form if a private analyst password needs to be set. Show the isolated resolution and rollback evidence from the final QA run rather than changing a genuine case during the defense.
+
+- Use the administrator account to show a regional execution plan, the recorded materialized-view refresh and the isolated restore result.
+- Use an analyst account to show the incident timeline, both risk methods, Event Logs and a regional external table preview.
+- Show a report SQL drawer and compare the exported rows with a separate Oracle query.
+
+Actual password authentication, browser checks at both target viewports, fixture writes, CSV parity and a fresh Data Pump comparison are documented with their limitations. [Final QA report](FINAL_TEST_REPORT.md) · [Functionality guide](FUNCTIONALITY_GUIDE.md)
+
+For the final follow-up, show the isolated detection evidence with two qualifying sites and an empty replay. Explain that threshold fields reached all three regional verification tables while the central active flag controlled evaluation. In **Audit & Access → Evidence Auditing**, the controlled test shows UPDATE and DELETE for a temporary event and zero trigger rows after rollback. Ingestion History can show the number of staged rows present after a stopped loader. Use a prepared fixture when demonstrating recovery. [Recovery procedure](../README.md#recover-an-interrupted-ingestion)
+
+The final matrix records 43 passes. Before academic or public sharing, review the two tracked local credential files and machine-specific setup paths identified in the final report. [Final QA report](FINAL_TEST_REPORT.md#follow-up-integrity-and-limitations)
+
+These results describe the tested deployment and snapshot. Recheck local counts before making screenshots or reporting a new experiment. The fresh-machine sharing workflow, exact target desktop sizes, and normal incident assignment/note/resolution writes remain outside this verification pass. Use the README's troubleshooting and limitations sections when documenting what you could reproduce.

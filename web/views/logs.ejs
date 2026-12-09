@@ -1,10 +1,14 @@
 <%- include('partials/header') %>
-<header class="page-head"><div><h1>Event Logs</h1><p class="subtle">Regional Security Events include synthetic demonstration records.</p></div></header>
+<header class="page-head"><div><h1>Event Logs</h1><p class="subtle">Regional Security Events include synthetic demonstration records.</p></div>
+  <%- include('partials/sql-drawer', { purpose: 'Filtered regional event query with bound values.', sql: statement, failed: false, rowCount: rows.length }) %>
+</header>
 <form class="operation-form log-filters" action="/logs">
   <label>Search IP or username<input name="q" value="<%= filters.q %>" maxlength="40"></label>
   <label>Site<select name="site"><option value="">All sites</option><% sites.forEach(site => { %><option value="<%= site %>" <%= site === filters.site ? 'selected' : '' %>><%= human(site) %></option><% }); %></select></label>
   <label>Event type<select name="type"><option value="">All events</option><% events.forEach(type => { %><option value="<%= type %>" <%= type === filters.type ? 'selected' : '' %>><%= human(type) %></option><% }); %></select></label>
-  <label>Day<input type="date" name="day" value="<%= filters.day %>" required></label>
+  <label>Recorded country<input name="country" value="<%= filters.country %>" maxlength="40"></label>
+  <label>From<input type="date" name="day" value="<%= filters.day %>" required></label>
+  <label>Through<input type="date" name="end" value="<%= filters.end %>"></label>
   <input type="hidden" name="size" value="<%= pager.size %>"><button class="btn primary">Apply</button>
 </form>
 <div class="data-table log-table" role="region" aria-label="Event logs" tabindex="0"><table>

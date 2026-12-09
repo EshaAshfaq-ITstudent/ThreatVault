@@ -28,7 +28,7 @@
   <% }); %>
 </section>
 <section>
-  <div class="section-heading"><h2>Regional replication</h2><% if (user.role === 'ADMIN') { %><form method="post" action="/admin/sync"><button class="btn small">Synchronize rules</button></form><% } %></div>
+  <div class="section-heading"><h2>Regional replication</h2><% if (user.role === 'ADMIN') { %><form method="post" action="/admin/sync"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn small">Synchronize rules</button></form><% } %></div>
   <div class="data-table" role="region" aria-label="Replication status" tabindex="0"><table>
     <thead><tr><th>Site</th><th>Detection rules</th><th>Blocklist</th><th>Last rule synchronization</th></tr></thead>
     <tbody><% nodes.filter(node => node.link).forEach(node => { %><tr>

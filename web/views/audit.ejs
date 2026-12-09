@@ -4,13 +4,13 @@
 <%- include('partials/tabs', { base, tabs, selected: tab, tabLabel: 'Audit and access areas', tabContext: {} }) %>
 <% if (tab === 'evidence') { %>
   <p class="subtle">Regional triggers record evidence changes within the same transaction. Rolling back the operation also rolls back its trigger record.</p>
-  <% if (admin) { %><form class="operation-form" method="post" action="/audit/evidence-test">
+  <% if (admin) { %><form class="operation-form" method="post" action="/audit/evidence-test"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>Site<select name="site"><% sites.forEach(site => { %><option value="<%= site %>"><%= human(site) %></option><% }); %></select></label>
     <button class="btn">Run controlled audit test</button>
   </form><% } %>
   <% if (tested) { %><dl class="facts inspection-facts">
     <dt>Evidence site</dt><dd><%= human(tested.site) %></dd><dt>Event ID</dt><dd><%= tested.eventId %></dd>
-    <dt>Trigger rows before test</dt><dd><%= tested.before %></dd><dt>Trigger rows inside transaction</dt><dd><%= tested.logged %></dd>
+    <dt>Trigger rows before test</dt><dd><%= tested.before %></dd><dt>Trigger operations inside transaction</dt><dd><%= tested.changes.join(', ') %></dd>
     <dt>Trigger rows after rollback</dt><dd><%= tested.after %></dd>
   </dl><% } %>
 <% } else if (tab === 'unified') { %><p class="subtle">Oracle Unified Audit persists policy records independently of the evidence transaction.</p><% } %>
@@ -24,12 +24,21 @@ else if (tab === 'users') { %>
     <% rows.forEach(row => { %><tr><td class="person"><%- include('partials/avatar', { name: row.full_name || row.username }) %><%= row.full_name || row.username %></td><td><%= row.username %></td><td><%= human(row.role) %></td><td><time><%= displayTime(row.created_at) %></time></td></tr><% }); %>
   </tbody></table></div>
   <details class="resolution"><summary>Add application user</summary>
-    <form class="operation-form" method="post" action="/admin/users">
+    <form class="operation-form" method="post" action="/admin/users"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Username<input name="username" minlength="3" maxlength="30" required></label>
-      <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" required></label>
+      <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></label>
       <label>Role<select name="role"><option value="ANALYST">Analyst</option><option value="ADMIN">Administrator</option></select></label>
       <label>Linked analyst<select name="analyst_id"><option value="">Unassigned</option><% analysts.forEach(analyst => { %><option value="<%= analyst.analyst_id %>"><%= analyst.full_name %></option><% }); %></select></label>
       <button class="btn primary">Create user</button>
+    </form>
+  </details>
+  <details class="resolution"><summary>Reset an analyst password</summary>
+    <form class="operation-form" method="post" action="/admin/users/reset-password">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Username<input name="username" minlength="3" maxlength="30" required></label>
+      <label>New password<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <button class="btn primary">Reset password</button>
     </form>
   </details>
   <details class="resolution"><summary>Oracle permissions for the application schema</summary>

@@ -17,7 +17,7 @@
 <% if (tab === 'plans' && data.length) { %><pre class="sql plan-output"><%= data.map(row => row.plan_table_output).join('\n') %></pre><% }
 else { %><%- include('partials/data-table', { rows: data, tableLabel: tabs[tab] }) %><% } %>
 <% if (tab === 'views') { %>
-  <% if (user.role === 'ADMIN') { %><form class="operation-form" method="post" action="/admin/refresh"><button class="btn primary">Refresh Daily Threat Summary</button></form><% } %>
+  <% if (user.role === 'ADMIN') { %><form class="operation-form" method="post" action="/admin/refresh"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn primary">Refresh Daily Threat Summary</button></form><% } %>
   <% if (trend.length) { const max = Math.max(...trend.map(row => row.total), 1); %>
   <section><h2>Daily event volume</h2>
     <div class="day-bars"><% trend.forEach(point => { %><div><meter min="0" max="<%= max %>" value="<%= point.total %>" title="<%= fmtDay(point.attack_day) %> · <%= num(point.total) %>" aria-label="<%= fmtDay(point.attack_day) %>"><%= point.total %></meter><span><%= fmtDay(point.attack_day).slice(5) %></span></div><% }); %></div>

@@ -116,7 +116,7 @@ router.get('/database/explorer', wrap(async (req, res) => {
   res.render('database-explorer', { title: 'Database Explorer', base, site, sites: keys, type, categories, search, ...result });
 }));
 
-const performanceTabs = { partitions: 'Partitions', plans: 'Execution Plans', views: 'Materialized Views', health: 'Object Health' };
+const performanceTabs = { partitions: 'Partitions', indexes: 'Indexes', plans: 'Execution Plans', views: 'Materialized Views', health: 'Object Health' };
 router.get('/database/performance', wrap(async (req, res) => {
   const tab = choice(req.query.tab, Object.keys(performanceTabs), 'partitions');
   const site = tab === 'views' ? 'CENTRAL' : choice(req.query.site, tab === 'health' ? keys : REGIONS, 'KHI');
@@ -137,12 +137,13 @@ router.get('/database/performance', wrap(async (req, res) => {
     }
     const source = {
       partitions: "SELECT table_name, partition_name, partition_position, high_value_clob AS upper_bound, num_rows AS statistics_rows FROM user_tab_partitions WHERE table_name = 'LOG_EVENT'",
+      indexes: "SELECT index_name, index_type, uniqueness, partitioned, status, last_analyzed FROM user_indexes WHERE table_name = 'LOG_EVENT'",
       views: "SELECT mview_name, last_refresh_date, last_refresh_type, staleness, compile_state, (SELECT COUNT(*) FROM mv_daily_attacks) AS summary_rows FROM user_mviews WHERE mview_name = 'MV_DAILY_ATTACKS'",
       health: "SELECT object_name, object_type, status, last_ddl_time FROM user_objects WHERE subobject_name IS NULL",
     }[tab];
     const search = tab === 'health' && req.query.invalid === 'yes' ? " AND status = 'INVALID'" : '';
     const sql = source + search;
-    const order = { partitions: 'partition_position DESC', views: 'mview_name', health: 'status, object_type, object_name' }[tab];
+    const order = { partitions: 'partition_position DESC', indexes: 'index_name', views: 'mview_name', health: 'status, object_type, object_name' }[tab];
     const [count] = await rows(conn, `SELECT COUNT(*) AS total FROM (${sql})`);
     const pager = pageInfo(req.query, count.total);
     const pageSql = `${sql} ORDER BY ${order} OFFSET :page_offset ROWS FETCH NEXT :page_size ROWS ONLY`;

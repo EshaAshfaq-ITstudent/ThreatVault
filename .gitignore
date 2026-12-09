@@ -16,8 +16,15 @@ npm-debug.log*
 *.pfx
 *.p12
 *.jks
+*.jceks
+*.kdb
+*.p8
 *.sso
 *.par
+tnsnames.ora
+sqlnet.ora
+listener.ora
+wallet/
 
 # Generated datasets and operational evidence
 /data/*
@@ -32,6 +39,8 @@ npm-debug.log*
 *.trm
 *.lst
 *.spool
+/qa-*.cjs
+/docs/evidence/private/
 
 # Temporary files and editor artifacts
 *.tmp

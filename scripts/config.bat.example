@@ -1,0 +1,6 @@
+@echo off
+rem Copy to config.bat only if you use the legacy Windows batch helpers.
+rem Replace these placeholders locally. Keep the copy private.
+set "TV_CONN=ORACLE_HOST:ORACLE_PORT/PDB_SERVICE_NAME"
+set "TV_PWD=REGIONAL_SCHEMA_PASSWORD"
+set "SYS_PWD=ORACLE_SYSTEM_PASSWORD"

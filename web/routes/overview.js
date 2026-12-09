@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { wrap } = require('./middleware');
+const jobs = require('../services/jobs');
 
 const router = express.Router();
 const DAY = 86400000;
@@ -25,12 +26,13 @@ async function infrastructure(user) {
 
 router.get('/', wrap(async (req, res) => {
   const user = req.session.user.username;
+  const admin = req.session.user.role === 'ADMIN';
   const requested = typeof req.query.days === 'string' ? Number(req.query.days) : 14;
   const selected = WINDOWS.includes(requested) ? requested : 14;
   const snapshot = await db.one(`
     SELECT (SELECT TO_CHAR(MAX(attack_day), 'YYYY-MM-DD') FROM mv_daily_attacks) AS latest_day,
            (SELECT last_refresh_date FROM user_mviews WHERE mview_name = 'MV_DAILY_ATTACKS') AS refreshed_at
-    FROM mv_daily_attacks`, {}, user);
+    FROM dual`, {}, user);
 
   const end = snapshot.latest_day ? Date.parse(snapshot.latest_day + 'T00:00:00Z') : null;
   const days = end === null ? [] : Array.from({ length: selected }, (_, index) =>
@@ -52,7 +54,7 @@ router.get('/', wrap(async (req, res) => {
       FROM incidents i LEFT JOIN analyst a ON a.analyst_id = i.analyst_id
       LEFT JOIN site s ON s.site_code = i.site_code
       ORDER BY i.opened_at DESC, i.incident_id DESC FETCH FIRST 5 ROWS ONLY`, {}, user),
-    infrastructure(user),
+    admin ? infrastructure(user) : [],
   ]);
 
   const byDay = new Map(series.map((row) => [row.day_key, row.threats]));
@@ -60,8 +62,35 @@ router.get('/', wrap(async (req, res) => {
   const severity = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((label) => ({
     label, count: severityRows.find((row) => row.severity === label)?.total || 0,
   }));
+  let operations = null;
+  let investigations = null;
+  let recentEvents = [];
+  if (admin) {
+    const [health, ingestion, backups, audit] = await Promise.all([
+      db.one(`SELECT (SELECT COUNT(*) FROM all_log_events) AS events,
+        (SELECT COUNT(*) FROM all_objects WHERE owner IN ('TV_CENTRAL','TV_KHI','TV_LHR','TV_ISB')
+          AND status = 'INVALID') AS visible_invalid,
+        (SELECT staleness FROM user_mviews WHERE mview_name = 'MV_DAILY_ATTACKS') AS summary_status FROM dual`, {}, user),
+      jobs.history('ingestion'), jobs.history('backup'),
+      db.one('SELECT MAX(CAST(log_time AS DATE)) AS recent_activity FROM audit_log', {}, user),
+    ]);
+    operations = { ...health, ...audit, ingestion: ingestion[0], backup: backups[0] };
+  } else {
+    [investigations, recentEvents] = await Promise.all([db.one(`SELECT totals.*,
+      (SELECT MAX(ra.action_time) FROM response_action ra WHERE ra.analyst_id = :analyst_id) AS latest_action
+      FROM (SELECT
+      COUNT(CASE WHEN i.analyst_id = :analyst_id AND i.status <> 'CLOSED' THEN 1 END) AS assigned,
+      COUNT(CASE WHEN i.analyst_id IS NULL AND i.status <> 'CLOSED' THEN 1 END) AS unassigned,
+      COUNT(CASE WHEN i.analyst_id = :analyst_id AND i.status = 'CLOSED' THEN 1 END) AS resolved
+      FROM incidents i) totals`, { analyst_id: req.session.user.analystId }, user),
+      snapshot.latest_day ? db.query(`SELECT event_time, site_code, event_type FROM all_log_events
+        WHERE event_time >= TO_DATE(:day_key, 'YYYY-MM-DD')
+        ORDER BY event_time DESC, site_code, event_id DESC FETCH FIRST 5 ROWS ONLY`,
+      { day_key: snapshot.latest_day }, user) : []]);
+  }
   res.render('dashboard', {
-    title: 'Security Overview', windows: WINDOWS, selected, snapshot, start, activity, severity, sites,
+    title: admin ? 'Administrator Overview' : 'Analyst Overview', windows: WINDOWS, selected, snapshot, start, activity, severity, sites,
+    admin, operations, investigations, recentEvents,
     monitored: series.reduce((total, row) => total + row.total, 0),
     active: severityRows.reduce((total, row) => total + row.total, 0),
     recent,

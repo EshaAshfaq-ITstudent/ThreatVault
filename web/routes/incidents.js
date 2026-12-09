@@ -11,6 +11,22 @@ const SITE_SOURCE = { KHI: 'khi_logs', LHR: 'lhr_logs', ISB: 'isb_logs' };
 const IP_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const validId = value => Number.isSafeInteger(value) && value > 0;
 
+function canInvestigate(user, incident) {
+  return user.role === 'ADMIN' || (user.analystId != null &&
+    (incident.analyst_id == null || incident.analyst_id === user.analystId));
+}
+
+function updateIncident(req, id, sql, binds) {
+  const user = req.session.user;
+  return db.withConn(user.username, async conn => {
+    const { rows: [incident] } = await conn.execute(
+      'SELECT analyst_id AS "analyst_id", status AS "status" FROM incidents WHERE incident_id = :id FOR UPDATE', { id });
+    if (!incident || incident.status === 'CLOSED' || !canInvestigate(user, incident)) return false;
+    await conn.execute(sql, { id, ...binds });
+    return true;
+  });
+}
+
 router.get('/incidents', wrap(async (req, res) => {
   const severities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
   const sorts = { newest: 'opened_at DESC, incident_id DESC', oldest: 'opened_at, incident_id', risk: 'risk DESC, opened_at DESC, incident_id DESC' };
@@ -27,6 +43,12 @@ router.get('/incidents', wrap(async (req, res) => {
   if (f.site) { where.push('i.site_code = :site_value'); binds.site_value = f.site; }
   if (f.severity) { where.push('i.severity = :severity_value'); binds.severity_value = f.severity; }
   if (f.day) { where.push("i.opened_at >= TO_DATE(:day_value, 'YYYY-MM-DD') AND i.opened_at < TO_DATE(:day_value, 'YYYY-MM-DD') + 1"); binds.day_value = f.day; }
+  if (req.query.queue === 'unassigned') where.push('i.analyst_id IS NULL');
+  if (req.query.queue === 'mine' && req.session.user.analystId != null) {
+    where.push('i.analyst_id = :assigned_to');
+    binds.assigned_to = req.session.user.analystId;
+  }
+  f.queue = choice(req.query.queue, ['mine', 'unassigned']);
   if (f.q) {
     where.push('(INSTR(i.src_ip, :search_text) > 0 OR INSTR(UPPER(i.ticket_no), :search_text) > 0 OR INSTR(UPPER(an.full_name), :search_text) > 0)');
     binds.search_text = f.q.toUpperCase();
@@ -82,16 +104,18 @@ router.get('/incidents/:id', wrap(async (req, res, next) => {
     evidence = result.rows;
     pager = result.pager;
   }
-  res.render('incident', { title: inc.ticket_no, inc, actions, analysts, evidence, tabs, tab, pager });
+  res.render('incident', { title: inc.ticket_no, inc, actions,
+    analysts: req.session.user.role === 'ADMIN' ? analysts : analysts.filter(analyst => analyst.analyst_id === req.session.user.analystId),
+    canUpdate: inc.status !== 'CLOSED' && canInvestigate(req.session.user, inc), evidence, tabs, tab, pager });
 }));
 
 router.post('/incidents/:id/assign', wrap(async (req, res) => {
   const id = Number(req.params.id);
   const analyst = Number(req.body.analyst_id);
   if (!validId(id) || !validId(analyst)) return res.sendStatus(400);
+  if (req.session.user.role !== 'ADMIN' && analyst !== req.session.user.analystId) return res.sendStatus(403);
   try {
-    await db.run(`BEGIN pkg_soc.assign_analyst(:id, :a); END;`,
-      { id, a: analyst }, req.session.user.username);
+    if (!await updateIncident(req, id, 'BEGIN pkg_soc.assign_analyst(:id, :a); END;', { a: analyst })) return res.sendStatus(403);
     flash(req, 'ok', 'Analyst assigned.');
   } catch (e) { flash(req, 'error', db.cleanError(e)); }
   res.redirect(`/incidents/${id}`);
@@ -103,8 +127,8 @@ router.post('/incidents/:id/note', wrap(async (req, res) => {
   const note = text(req.body.text, 400);
   if (!note) { flash(req, 'error', 'Write a note first.'); return res.redirect(`/incidents/${id}`); }
   try {
-    await db.run(`BEGIN pkg_soc.add_action(:id, :a, :t); END;`,
-      { id, a: req.session.user.analystId, t: note }, req.session.user.username);
+    if (!await updateIncident(req, id, 'BEGIN pkg_soc.add_action(:id, :a, :t); END;',
+      { a: req.session.user.analystId, t: note })) return res.sendStatus(403);
     flash(req, 'ok', 'Note added.');
   } catch (e) { flash(req, 'error', db.cleanError(e)); }
   res.redirect(`/incidents/${id}`);
@@ -114,9 +138,9 @@ async function rollbackTest(req, res) {
   const id = Number(req.params.id);
   if (!validId(id)) return res.sendStatus(400);
   try {
-    await db.withConn(req.session.user.username, conn => conn.execute(
-      "BEGIN pkg_soc.close_incident(:id, :analyst, 'Controlled rollback test', 'N', 'Y'); END;",
-      { id, analyst: req.session.user.analystId }));
+    if (!await updateIncident(req, id,
+      "BEGIN pkg_soc.close_incident(:id, :analyst, 'Controlled rollback test', :block, 'Y'); END;",
+      { analyst: req.session.user.analystId, block: req.body.block === 'Y' ? 'Y' : 'N' })) return res.sendStatus(403);
     flash(req, 'error', 'The configured procedure did not report the expected test rollback.');
   } catch (error) {
     const expected = error.errorNum === 20099;
@@ -131,13 +155,12 @@ router.post('/incidents/:id/close', wrap(async (req, res) => {
   if (req.body.simulate === 'Y') return rollbackTest(req, res);
   if (req.body.simulate != null && req.body.simulate !== 'N') return res.sendStatus(400);
   try {
-    await db.run(`BEGIN pkg_soc.close_incident(:id, :a, :t, :b, :s); END;`, {
-      id,
+    if (!await updateIncident(req, id, 'BEGIN pkg_soc.close_incident(:id, :a, :t, :b, :s); END;', {
       a: req.session.user.analystId,
       t: text(req.body.text, 400) || 'Incident closed',
       b: req.body.block === 'Y' ? 'Y' : 'N',
       s: 'N',
-    }, req.session.user.username);
+    })) return res.sendStatus(403);
     flash(req, 'ok', 'Incident closed in one transaction.');
   } catch (e) {
     flash(req, 'error', db.cleanError(e));

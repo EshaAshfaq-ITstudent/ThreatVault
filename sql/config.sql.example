@@ -1,6 +1,6 @@
 -- Copy to config.sql for a fresh installation. SQL*Plus prompts privately.
-DEFINE conn = localhost:1521/FREEPDB1
-DEFINE dpdir = C:\threatvault_dump
+DEFINE conn = ORACLE_HOST:ORACLE_PORT/PDB_SERVICE_NAME
+DEFINE dpdir = ORACLE_DIRECTORY_PATH
 ACCEPT syspwd CHAR PROMPT 'Oracle SYSTEM password: ' HIDE
 ACCEPT pwd CHAR PROMPT 'Password for the four new ThreatVault schemas: ' HIDE
 ACCEPT admin_hash CHAR PROMPT 'Bcrypt hash for the local admin login: ' HIDE

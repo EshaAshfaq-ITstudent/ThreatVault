@@ -1,8 +1,7 @@
 <%- include('partials/header') %>
 <header class="overview-head">
   <div>
-    <h1>Security Overview</h1>
-    <p class="subtle">Event monitoring, incident response and database availability.</p>
+    <h1><%= title %></h1>
   </div>
   <form class="range-form" method="get" action="/">
     <label for="days"><img src="/assets/icons/calendar-days.svg" alt="" width="17" height="17"> Event window</label>
@@ -12,12 +11,40 @@
     <button class="btn" type="submit">Apply</button>
   </form>
 </header>
-<section class="metric-strip" aria-label="Key metrics">
-  <a href="/logs"><span>Monitored events</span><strong><%= num(monitored) %></strong><small><%= start ? start + ' to ' + snapshot.latest_day : 'No recorded dates' %></small></a>
-  <a href="/incidents"><span>Active incidents</span><strong><%= num(active) %></strong><small>Open or assigned · all dates</small></a>
+<section class="metric-strip <%= admin ? 'admin-metrics' : 'analyst-metrics' %>" aria-label="Key metrics">
+  <% if (admin) { %>
+  <a href="/infrastructure"><span>Live security events</span><strong><%= num(operations.events) %></strong><small>All dates</small></a>
+  <a href="/infrastructure"><span>Operational sites</span><strong><%= sites.filter(s => s.reachable).length %> / <%= sites.length %></strong><small>Regional links reachable</small></a>
+  <% } else { %>
+  <a href="/incidents?queue=mine"><span>My active incidents</span><strong><%= num(investigations.assigned) %></strong><small>All dates</small></a>
+  <a href="/incidents?queue=unassigned"><span>Unassigned queue</span><strong><%= num(investigations.unassigned) %></strong><small>Active incidents</small></a>
+  <a href="/incidents?queue=mine&amp;status=CLOSED"><span>My resolved incidents</span><strong><%= num(investigations.resolved) %></strong><small>All dates</small></a>
+  <% } %>
+  <a href="<%= routeUrl('/logs', { day: start, end: snapshot.latest_day }) %>"><span>Monitored events</span><strong><%= num(monitored) %></strong><small><%= start ? start + ' to ' + snapshot.latest_day : 'No recorded dates' %></small></a>
+  <% if (admin) { %>
+    <a href="/incidents"><span>Active incidents</span><strong><%= num(active) %></strong><small>Open or assigned · all dates</small></a>
+  <% } else { %>
+    <a href="/incidents?severity=HIGH&amp;sort=risk"><span>High severity</span><strong><%= num(severity[1].count) %></strong><small>Active · all dates</small></a>
+  <% } %>
   <a href="/incidents?severity=CRITICAL"><span>Critical incidents</span><strong class="metric-critical"><%= num(severity[0].count) %></strong><small>Active · all dates</small></a>
-  <a href="/infrastructure"><span>Operational sites</span><strong><%= sites.filter((s) => s.reachable).length %><small> / <%= sites.length %></small></strong><small>Regional links reachable</small></a>
 </section>
+
+<% if (admin) { %>
+  <section>
+    <div class="section-heading"><h2>Database operations</h2><a href="/infrastructure">Replication and connectivity</a></div>
+    <dl class="facts inspection-facts">
+      <dt>Invalid objects visible to the application</dt><dd><%= num(operations.visible_invalid) %></dd>
+      <dt><a href="/database/performance?tab=views">Daily Threat Summary</a></dt><dd><%= operations.summary_status === 'UNDEFINED'
+        ? 'Freshness unavailable from Oracle' : operations.summary_status ? human(operations.summary_status) : 'Unavailable' %></dd>
+      <dt><a href="/database/ingestion?tab=history">Latest ingestion job</a></dt><dd><%= operations.ingestion ? human(operations.ingestion.site) + ' · ' + operations.ingestion.status : 'No recorded job' %></dd>
+      <dt><a href="/database/backups">Latest backup or recovery job</a></dt><dd><%= operations.backup?.status || 'No recorded job' %></dd>
+      <dt><a href="/audit">Latest audited activity</a></dt><dd><%= operations.recent_activity ? displayTime(operations.recent_activity) : 'No audit activity' %></dd>
+    </dl>
+  </section>
+<% } else { %>
+  <div class="section-heading"><h2>Investigation activity</h2><a href="/intelligence">Threat Intelligence</a></div>
+  <p><%= investigations.latest_action ? 'Latest action ' + displayTime(investigations.latest_action) : 'No investigation activity recorded for your account.' %></p>
+<% } %>
 
 <div class="overview-visuals">
   <section class="overview-trend" aria-labelledby="trend-heading">
@@ -65,7 +92,20 @@
         </li><% }); %>
       </ul>
     </section>
-    <%- include('partials/infrastructure') %>
+    <% if (!admin) { %>
+      <section>
+        <div class="section-heading"><h2>Recent security events</h2><a href="/logs">Event Logs</a></div>
+        <% if (recentEvents.length) { %>
+          <ul class="overview-events">
+            <% recentEvents.forEach(event => { %>
+              <li><%- include('partials/threat', { value: event.event_type }) %>
+                <small><%= human(event.site_code) %> · <time><%= displayTime(event.event_time) %></time></small></li>
+            <% }); %>
+          </ul>
+        <% } else { %><p class="empty">No recent events recorded.</p><% } %>
+      </section>
+    <% } %>
+    <% if (admin) { %><%- include('partials/infrastructure') %><% } %>
   </div>
 </div>
 

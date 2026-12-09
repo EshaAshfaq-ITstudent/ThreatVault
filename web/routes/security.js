@@ -31,9 +31,13 @@ router.get('/logs', wrap(async (req, res) => {
   const user = req.session.user.username;
   const { latest } = await db.one(`SELECT TO_CHAR(MAX(attack_day), 'YYYY-MM-DD') AS latest FROM mv_daily_attacks`, {}, user);
   const filters = { day: date(req.query.day) || latest || new Date().toISOString().slice(0, 10),
+    end: date(req.query.end), country: text(req.query.country, 40),
     site: choice(req.query.site, REGIONS), type: choice(req.query.type, EVENT_TYPES), q: text(req.query.q || req.query.ip, 40) };
+  if (filters.end && filters.end < filters.day) [filters.day, filters.end] = [filters.end, filters.day];
   const binds = { event_day: filters.day };
-  const conditions = ["event_time >= TO_DATE(:event_day, 'YYYY-MM-DD')", "event_time < TO_DATE(:event_day, 'YYYY-MM-DD') + 1"];
+  const conditions = ["event_time >= TO_DATE(:event_day, 'YYYY-MM-DD')", "event_time < TO_DATE(:end_day, 'YYYY-MM-DD') + 1"];
+  binds.end_day = filters.end || filters.day;
+  if (filters.country) { conditions.push('UPPER(src_country) = :country'); binds.country = filters.country.toUpperCase(); }
   if (filters.site) { conditions.push('site_code = :site_code'); binds.site_code = filters.site; }
   if (filters.type) { conditions.push('event_type = :event_type'); binds.event_type = filters.type; }
   if (filters.q) {
@@ -41,11 +45,13 @@ router.get('/logs', wrap(async (req, res) => {
     binds.search_text = filters.q.toLowerCase();
   }
   const source = filters.site ? filters.site.toLowerCase() + '_logs' : 'all_log_events';
-  const result = await paginate(`SELECT event_id, site_code, event_time, asset_id, src_ip, src_country, dst_port,
+  const sql = `SELECT event_id, site_code, event_time, asset_id, src_ip, src_country, dst_port,
     event_type, action, username, detail, CASE WHEN EXISTS (SELECT 1 FROM blocklist b WHERE b.ip = l.src_ip)
-    THEN 'Y' ELSE 'N' END AS blocked FROM ${source} l WHERE ${conditions.join(' AND ')}`,
-  'ORDER BY event_time DESC, site_code, event_id DESC', binds, req);
-  res.render('logs', { title: 'Event Logs', filters, events: EVENT_TYPES, sites: REGIONS, ...result });
+    THEN 'Y' ELSE 'N' END AS blocked FROM ${source} l WHERE ${conditions.join(' AND ')}`;
+  const order = 'ORDER BY event_time DESC, site_code, event_id DESC';
+  const result = await paginate(sql, order, binds, req);
+  res.render('logs', { title: 'Event Logs', filters, events: EVENT_TYPES, sites: REGIONS,
+    statement: `SELECT * FROM (\n${sql}\n) ${order} OFFSET :page_offset ROWS FETCH NEXT :page_size ROWS ONLY`, ...result });
 }));
 
 router.get('/intelligence', wrap(async (req, res) => {

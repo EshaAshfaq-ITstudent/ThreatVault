@@ -9,6 +9,10 @@
     <% values.forEach(value => { %><option value="<%= value %>" <%= f[key] === value ? 'selected' : '' %>><%= human(value) %></option><% }); %></select></label>
   <% }); %>
   <label>Opened on<input type="date" name="day" value="<%= f.day %>"></label>
+  <label>Queue<select name="queue"><option value="">All</option>
+    <% if (user.analystId != null) { %><option value="mine" <%= f.queue === 'mine' ? 'selected' : '' %>>Assigned to me</option><% } %>
+    <option value="unassigned" <%= f.queue === 'unassigned' ? 'selected' : '' %>>Unassigned</option>
+  </select></label>
   <label>Sort<select name="sort"><% Object.entries({ newest: 'Newest', oldest: 'Oldest', risk: 'Highest risk' }).forEach(([key,label]) => { %><option value="<%= key %>" <%= f.sort === key ? 'selected' : '' %>><%= label %></option><% }); %></select></label>
   <input type="hidden" name="size" value="<%= pager.size %>"><button class="btn primary">Apply</button>
 </form>

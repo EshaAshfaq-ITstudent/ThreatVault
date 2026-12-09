@@ -3,7 +3,7 @@
 <div class="section-heading">
   <form class="operation-form" action="/blocklist"><label>Search IP<input name="q" value="<%= q %>" maxlength="40"></label><button class="btn">Search</button></form>
   <details <%= ipPrefill ? 'open' : '' %>><summary>Add IP address</summary>
-    <form class="operation-form" method="post" action="/blocklist"><label>IPv4 address<input name="ip" value="<%= ipPrefill %>" required></label><label>Reason<input name="reason" maxlength="200" required></label><button class="btn primary">Add to blocklist</button></form>
+    <form class="operation-form" method="post" action="/blocklist"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><label>IPv4 address<input name="ip" value="<%= ipPrefill %>" required></label><label>Reason<input name="reason" maxlength="200" required></label><button class="btn primary">Add to blocklist</button></form>
   </details>
 </div>
 <div class="data-table" role="region" aria-label="Replicated blocklist" tabindex="0"><table>
@@ -12,7 +12,7 @@
   <td class="mono"><%= row.ip %></td><td><% if (row.incident_id) { %><a href="/incidents/<%= row.incident_id %>"><%= row.ticket_no %></a><% } else { %>—<% } %></td>
   <td><%= row.reason %></td><td><time><%= displayTime(row.added_on) %></time></td>
   <% regional.forEach(([, found]) => { %><td><%= found ? found.has(row.ip) ? 'Verified' : 'Missing or differs' : 'Unavailable' %></td><% }); %>
-  <% if (user.role === 'ADMIN') { %><td><form method="post" action="/blocklist/remove"><input type="hidden" name="ip" value="<%= row.ip %>"><button class="btn tiny">Remove</button></form></td><% } %>
+  <% if (user.role === 'ADMIN') { %><td><form method="post" action="/blocklist/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="ip" value="<%= row.ip %>"><button class="btn tiny">Remove</button></form></td><% } %>
 </tr><% }); %></tbody>
 </table></div>
 <% if (!rows.length) { %><p class="empty">No matching blocklist records.</p><% } %>

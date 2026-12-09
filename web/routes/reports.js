@@ -32,7 +32,8 @@ function csv(value) {
   if (value == null) return '';
   if (typeof value === 'number') return String(value);
   const raw = value instanceof Date ? value.toISOString() : String(value);
-  const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+  const formula = /^[\s\u200B-\u200D]*[=+@-]|^[\t\r\n]/.test(raw.normalize('NFKC'));
+  const safe = formula ? "'" + raw : raw;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 router.get('/reports', wrap(async (req, res) => {
