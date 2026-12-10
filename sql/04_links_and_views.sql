@@ -29,9 +29,15 @@ CREATE OR REPLACE VIEW all_log_events AS
   FROM   log_event@isb_link;
 
 -- Site audit tables in one place (used by the Audit page)
-CREATE OR REPLACE VIEW all_log_change_audit AS
-  SELECT 'KHI' site_code, a.* FROM log_change_audit@khi_link a
+CREATE OR REPLACE VIEW tv_central.all_log_change_audit AS
+  SELECT 'KHI' AS site_code, audit_id, event_id, src_ip, event_time,
+         change_type, db_user, os_user, changed_at
+  FROM log_change_audit@khi_link
   UNION ALL
-  SELECT 'LHR', a.* FROM log_change_audit@lhr_link a
+  SELECT 'LHR' AS site_code, audit_id, event_id, src_ip, event_time,
+         change_type, db_user, os_user, changed_at
+  FROM log_change_audit@lhr_link
   UNION ALL
-  SELECT 'ISB', a.* FROM log_change_audit@isb_link a;
+  SELECT 'ISB' AS site_code, audit_id, event_id, src_ip, event_time,
+         change_type, db_user, os_user, changed_at
+  FROM log_change_audit@isb_link;
