@@ -4,6 +4,38 @@ ThreatVault is a Windows-hosted security operations and Oracle database administ
 
 All four schemas live in **one Oracle pluggable database**, `FREEPDB1`. The three regional schemas own their event tables and replicas. The central schema owns incidents, users, rules, and the blocklist, and queries regional data through Oracle database links.
 
+## Application Screenshots
+
+### Signup
+
+![ThreatVault Signup](screenshots/signup.png)
+
+The sign-in view for the local ThreatVault application.
+
+### Analyst Dashboard
+
+![ThreatVault Analyst Dashboard](screenshots/analyst.png)
+
+The analyst workspace for investigation queues, recent threats, and assigned work.
+
+### Reports
+
+![ThreatVault Reports](screenshots/report.png)
+
+The reporting workspace for analytical views, SQL inspection, and exports.
+
+### World / Distributed Database
+
+![ThreatVault World and Distributed Database](screenshots/world.png)
+
+The world view used to present recorded-country intelligence and distributed event data.
+
+### Infrastructure
+
+![ThreatVault Infrastructure](screenshots/infra.png)
+
+The infrastructure view showing the Oracle schemas, links, and regional distribution.
+
 ```mermaid
 flowchart LR
     CSV["Synthetic CSV files"] --> LOAD["SQL*Loader"]
@@ -22,6 +54,17 @@ flowchart LR
     CENTRAL <--> APP["Express and EJS · localhost:3000"]
     PDB --> DUMP["TV_DIR · CSV previews and Data Pump"]
 ```
+
+## Technology Stack
+
+| Area | Verified technologies |
+| --- | --- |
+| Database | Oracle AI Database 26ai Free, single PDB `FREEPDB1` |
+| Database programming | SQL, PL/SQL, object types, packages, triggers, materialized views, database links |
+| Application runtime | Node.js 24 LTS, JavaScript, Express, EJS |
+| Oracle integration | `oracledb` Thin mode, SQL*Plus, SQL*Loader, Data Pump / `DBMS_DATAPUMP` |
+| Authentication and sessions | `bcryptjs`, `express-session`, `dotenv` |
+| Data and interface libraries | `csv-parse`, D3 Geo, TopoJSON, World Atlas, Lucide, Flag Icons, Fontsource |
 
 ## 1. Install the prerequisites
 
@@ -68,11 +111,11 @@ On the reference installation the result is `FREEPDB1`. Use your own PDB service
 
 ## 2. Clone, install dependencies, and configure the app
 
-Copy the HTTPS clone URL from the team's GitHub repository or replace `GITHUB_OWNER` below. If the repository is private, accept the invitation first and sign in through Git Credential Manager when prompted.
+Clone the repository from its public GitHub URL. If you are working from a fork, substitute your fork URL.
 
 ```powershell
-git clone https://github.com/GITHUB_OWNER/threatvault.git
-Set-Location threatvault
+git clone https://github.com/EshaAshfaq-ITstudent/ThreatVault.git
+Set-Location ThreatVault
 npm.cmd ci
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
@@ -374,3 +417,4 @@ threatvault/
 ```
 
 Commit source files and the configuration templates only. The private copies of `sql/config.sql`, `scripts/config.bat` and `SETUP.bat` are ignored. Keep local datasets, operation history, private screenshots, Oracle network configuration, wallets and dumps out of Git. Older commits may still contain credentials. Rotate affected credentials and review the history that will be published before pushing an existing branch. [Academic Report Guide](docs/REPORT_GUIDE.md)
+
